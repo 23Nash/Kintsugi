@@ -64,6 +64,8 @@ Record every choice the handoff left open, every departure from it, and every ne
 
 - `activity_log.kind` and `payload` are `NOT NULL`; the handoff left nullability open.
 - `created_at` defaults to `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`: ISO 8601 UTC with milliseconds and a `Z`, which JavaScript `Date` parses. SQLite's `CURRENT_TIMESTAMP` has no zone marker.
+- MVP: review state has no table. Every read folds all submissions and `owner_actions` in Rust, which is milliseconds for a few thousand rows and can never go stale. The plan's `review_state` cache waits until that is measurably slow.
+- MVP: no tags, topics or manual attempts yet. Codeforces tags are parsed but not stored; a later sync refreshes problems in place.
 
 ## Tauri permissions
 
