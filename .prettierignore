@@ -3,3 +3,7 @@ target
 node_modules
 pnpm-lock.yaml
 src-tauri/gen
+
+# Vendored from mattpocock/skills (skills-lock.json); formatted upstream.
+.claude/skills/*
+!.claude/skills/orchestrate

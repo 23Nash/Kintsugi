@@ -115,6 +115,10 @@ Record every choice the handoff left open, every departure from it, and every ne
 - Cloud sessions get Node 24 from nodejs.org through `scripts/cloud-setup.sh`, because the Limited network level blocks deb.nodesource.com. A cloud-only `SessionStart` hook puts it on `PATH`: the image sets Node 22 first, and a setup script cannot change the session's `PATH`.
 - `scripts/check-attribution.sh` runs on pull requests: the owner is sole commit author, and cloud sessions don't load the owner's global rule. It needs full history, hence `fetch-depth: 0`.
 
+## Agent skills
+
+- `.claude/skills/` vendors mattpocock/skills (MIT, pinned in `skills-lock.json`), so cloud sessions get `/retro` and `tdd` from the clone instead of a plugin. Prettier skips the vendored folders, which keep upstream formatting; `orchestrate` is ours and stays checked.
+
 ## Deferred
 
 - End-to-end WebDriver tests (handoff).

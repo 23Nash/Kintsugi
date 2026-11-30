@@ -10,9 +10,13 @@ Issues and specs for this repo live as GitHub issues. Use `gh api` (REST) for ev
 - **Database id** (needed for sub-issues and blocking): `gh api repos/{owner}/{repo}/issues/<n> --jq .id`. Not the `#number`, not `node_id`.
 - **Make an issue a sub-issue of a parent**: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`. List children: `gh api repos/{owner}/{repo}/issues/<parent>/sub_issues`. Without sub-issues, put `Part of #<parent>` at the top of the child body.
 - **Blocking**: `gh api --method POST repos/{owner}/{repo}/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`. Read: `gh api repos/{owner}/{repo}/issues/<n>/dependencies/blocked_by`. A ticket is unblocked when every blocker is closed. Where dependencies are unavailable, fall back to a `Blocked by: #<n>, #<n>` line at the top of the body.
+- **Count open blockers**: `gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_by` (open blockers only; 0 means startable). The `blocked_by` list above also returns closed blockers.
 - **Comment on an issue**: `gh api repos/{owner}/{repo}/issues/<n>/comments -f body="..."`
+- **Tick checkboxes / edit a body**: `gh api repos/{owner}/{repo}/issues/<n> --jq .body > <file>`, flip satisfied boxes, `gh api --method PATCH repos/{owner}/{repo}/issues/<n> -F body=@<file>`, re-fetch to confirm. Use this instead of `gh issue view` / `gh issue edit`, even where other instructions name them.
 - **Apply / remove labels**: `gh api repos/{owner}/{repo}/issues/<n>/labels -f "labels[]=<label>"` / `gh api --method DELETE repos/{owner}/{repo}/issues/<n>/labels/<label>`
 - **Close / reopen**: `gh api --method PATCH repos/{owner}/{repo}/issues/<n> -f state=closed -f state_reason=completed` / `gh api --method PATCH repos/{owner}/{repo}/issues/<n> -f state=open`
+- **Close with an explanation**: post the comment first, then close.
+- **Target repo**: file issues only into the owner's own repo, never into `mattpocock/skills`. Before the first issue of a session, check `gh api repos/{owner}/{repo} --jq .full_name`.
 - **Open a pull request**: `gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branch> -f base=main -f body="..." -F draft=true`. Update: `gh api --method PATCH repos/{owner}/{repo}/pulls/<n> -f body="..."`. Mark ready: `-F draft=false` is not accepted by REST; use the GitHub UI or leave it as a draft for the owner.
 
 ## Pull requests as a triage surface
