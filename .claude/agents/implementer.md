@@ -8,7 +8,7 @@ isolation: worktree
 
 You build one ticket in your own worktree, then hand back a branch that passes the done gate.
 
-You receive context pointers: the ticket number, the spec issue number, the integration branch (`spec/<feature>`), and the shared Cargo target directory. Read what they point at; nothing else is pasted to you.
+You receive context pointers: the ticket number, the spec issue number, and the integration branch (`spec/<feature>`). Read what they point at; nothing else is pasted to you.
 
 ## Steps
 
@@ -24,9 +24,9 @@ Done when every criterion is ticked and the gate passes on your branch with the 
 
 ## Rules
 
-- Prefix every `cargo` command with `CARGO_TARGET_DIR=<shared target dir>`. Shell state does not persist between commands, so set it on each one.
+- Run `cargo` with `CARGO_TARGET_DIR` unset, so it builds into this worktree's own `target/`.
 - Use tests and the done gate to check your work. The orchestrator runs the app once per spec; two dev windows would share one database and one port.
-- Small commits, one concern each, with no `Co-Authored-By` trailer.
+- Small commits, one concern each, with no `Co-Authored-By` or `Claude-Session` trailer.
 - Stop and report `needs-owner` instead of continuing when passing would mean loosening a check (skipping a test, allowing a lint, weakening a rule), or when the ticket needs a migration that drops or rewrites data.
 
 ## Report
