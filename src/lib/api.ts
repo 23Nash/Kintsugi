@@ -1,5 +1,6 @@
-// Typed wrappers around Tauri commands. The only file that calls `invoke`.
+// Typed wrappers around Tauri commands. The only file that imports Tauri.
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export type Health = {
   appliedMigrations: number;
@@ -67,4 +68,120 @@ async function call<T>(
 /** Database health: number of applied migrations. Rejects with an ApiError. */
 export function health(): Promise<Health> {
   return call<Health>("health");
+}
+
+export type Account = {
+  id: number;
+  judge: string;
+  handle: string;
+  createdAt: string;
+  lastSuccessAt: string | null;
+  lastError: string | null;
+};
+
+export type Settings = {
+  dailyCap: number;
+  struggleThreshold: number;
+  sessionGapSecs: number;
+};
+
+export type SyncStatus = {
+  /** Grows with every change; drop events older than the state you hold. */
+  seq: number;
+  running: boolean;
+  fetched: number;
+  inserted: number;
+  lastFinishedAt: string | null;
+  errors: string[];
+};
+
+export type StartSync = { alreadyRunning: boolean };
+
+export type ProblemStatus =
+  "attempted" | "solved" | "broken" | "repaired" | "mastered" | "retired";
+
+export type ProblemSummary = {
+  id: number;
+  judge: string;
+  externalId: string;
+  name: string;
+  url: string | null;
+  rating: number | null;
+  status: ProblemStatus;
+  everRepaired: boolean;
+  submissions: number;
+  lastSubmittedAt: string | null;
+  dueAt: string | null;
+  /** 1-based review number on the ladder, while one is scheduled. */
+  reviewStep: number | null;
+};
+
+export type TodayQueue = {
+  items: ProblemSummary[];
+  more: number;
+  doneToday: number;
+  dailyCap: number;
+};
+
+export type OwnerAction = "solved" | "failed" | "skip" | "unskip" | "snooze";
+
+/** The local UTC offset in seconds east of UTC, as the review commands expect. */
+export function utcOffsetSecs(date: Date = new Date()): number {
+  return -date.getTimezoneOffset() * 60;
+}
+
+export function listAccounts(): Promise<Account[]> {
+  return call<Account[]>("list_accounts");
+}
+
+/** Checks the handle on Codeforces first; a bad handle is a validation error on `handle`. */
+export function addAccount(handle: string): Promise<Account> {
+  return call<Account>("add_account", { handle });
+}
+
+export function removeAccount(id: number): Promise<void> {
+  return call<void>("remove_account", { id });
+}
+
+export function getSettings(): Promise<Settings> {
+  return call<Settings>("get_settings");
+}
+
+export function setDailyCap(cap: number): Promise<Settings> {
+  return call<Settings>("set_daily_cap", { cap });
+}
+
+export function syncStatus(): Promise<SyncStatus> {
+  return call<SyncStatus>("sync_status");
+}
+
+/** Starts a background sync of every account; progress arrives through onSyncStatus. */
+export function startSync(): Promise<StartSync> {
+  return call<StartSync>("start_sync");
+}
+
+/** Calls `handler` on every sync status change. Resolves to an unsubscribe function. */
+export function onSyncStatus(
+  handler: (status: SyncStatus) => void,
+): Promise<() => void> {
+  return listen<SyncStatus>("sync://status", (event) => handler(event.payload));
+}
+
+export function listProblems(): Promise<ProblemSummary[]> {
+  return call<ProblemSummary[]>("list_problems");
+}
+
+export function todayQueue(): Promise<TodayQueue> {
+  return call<TodayQueue>("today_queue", { utcOffsetSecs: utcOffsetSecs() });
+}
+
+export function recordAction(
+  problemId: number,
+  action: OwnerAction,
+): Promise<void> {
+  return call<void>("record_action", {
+    problemId,
+    action,
+    utcOffsetSecs: utcOffsetSecs(),
+  });
 }
