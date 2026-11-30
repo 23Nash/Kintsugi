@@ -114,6 +114,10 @@ Record every choice the handoff left open, every departure from it, and every ne
 - First step runs actionlint 1.7.12 (download script pinned to the `v1.7.12` tag) on the workflows. It runs in CI because the local download was blocked during setup. It sits inside the `check` job, so branch protection on `main` covers it.
 - `scripts/check-attribution.sh` runs on pull requests: the owner is sole commit author, and cloud sessions don't load the owner's global rule. It needs full history, hence `fetch-depth: 0`.
 
+## Agent skills
+
+- `.claude/skills/` vendors mattpocock/skills (MIT, pinned in `skills-lock.json`), so cloud sessions get `/retro` and `tdd` from the clone instead of a plugin. Prettier skips the vendored folders, which keep upstream formatting; `orchestrate` is ours and stays checked.
+
 ## Deferred
 
 - End-to-end WebDriver tests (handoff).
