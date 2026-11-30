@@ -37,3 +37,6 @@ target/
 
 # Claude Code per-machine settings
 .claude/settings.local.json
+
+# Worktrees of /orchestrate subagents
+.claude/worktrees/
