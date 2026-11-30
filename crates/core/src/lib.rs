@@ -2,8 +2,10 @@
 //!
 //! This crate must never depend on Tauri, so a server can reuse it later.
 
+pub mod accounts;
 pub mod db;
 pub mod error;
+pub mod settings;
 pub mod time;
 pub mod tracker;
 
