@@ -42,11 +42,11 @@ Talk to subagents in **context pointers**: issue numbers, branch names, paths. N
    After every report, rescan the board (tickets may have been added or unblocked) and go back to step 4.
 
 6. **Finish a spec** once all its tickets are closed:
-   1. `bash scripts/check-attribution.sh origin/main spec/<slug>`, and once it has passed, `git push origin spec/<slug>`. Repeat both for every later push. A failure is a **stop** for the spec.
+   1. `bash scripts/check-attribution.sh origin/main spec/<slug>`, and once it has passed, `git push origin spec/<slug>`. A failure is a **stop** for the spec.
    2. Call the Skill tool with `code-review` on `spec/<slug>` since its merge-base with `origin/main`. Post the findings as one `## Review findings` comment on the spec. If there are any, start one implementer pointed at that comment instead of a ticket, then a merger. Findings still open after that round are a **stop** for the spec.
    3. Run the done gate on `spec/<slug>` in a fresh worktree.
    4. **App run.** Skip when there is no display (cloud session), and when the spec adds a migration but the dev app still opens the real database (plan M0 step 3 not landed). Otherwise run `pnpm dev:log` in that worktree, wait as `AGENTS.md` describes, and check the spec's behaviour in the window.
-   5. Call the Skill tool with `pr` for the body. Open a draft PR from `spec/<slug>` to `main` that closes the spec issue and lists its tickets. When the app run was skipped, add `Not run in the app: <reason>. Check locally before merging.`
+   5. If `spec/<slug>` is ahead of `origin/spec/<slug>` (review fixes), repeat step 6.1, so the PR holds every commit the gate passed on. Call the Skill tool with `pr` for the body. Open a draft PR from `spec/<slug>` to `main` that closes the spec issue and lists its tickets. When the app run was skipped, add `Not run in the app: <reason>. Check locally before merging.`
    6. Remove `orchestrating` from the spec.
 
 7. **End** when no implementer is running and the frontier of every claimed spec is empty. Remove `orchestrating` from every spec still carrying it from this session.
