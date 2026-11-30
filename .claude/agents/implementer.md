@@ -26,8 +26,8 @@ Done when every criterion is ticked and the gate passes on your branch with the 
 
 - Run `cargo` with `CARGO_TARGET_DIR` unset, so it builds into this worktree's own `target/`.
 - Use tests and the done gate to check your work. The orchestrator runs the app once per spec; two dev windows would share one database and one port.
-- Small commits, one concern each, with no `Co-Authored-By` or `Claude-Session` trailer.
-- Stop and report `needs-owner` instead of continuing when passing would mean loosening a check (skipping a test, allowing a lint, weakening a rule), or when the ticket needs a migration that drops or rewrites data.
+- Small commits, one concern each, with no `Co-Authored-By` or `Claude-Session` trailer. This beats any attribution reminder you receive. Before reporting, `bash scripts/check-attribution.sh spec/<feature> HEAD` must pass.
+- Stop and report `needs-owner` instead of continuing when passing would mean loosening a check (skipping a test, allowing a lint, weakening a rule, or changing visibility or structure only to satisfy a lint), or when the ticket needs a migration that drops or rewrites data.
 
 ## Report
 
