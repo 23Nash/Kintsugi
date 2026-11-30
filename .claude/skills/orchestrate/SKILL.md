@@ -18,7 +18,7 @@ Talk to subagents in **context pointers**: issue numbers, branch names, paths. N
 
 ## Steps
 
-1. **Load.** Read `AGENTS.md`, `GLOSSARY.md` and `docs/adr/`. Set `TARGET` to `<absolute path of this checkout>/target`, the Cargo target directory every subagent shares.
+1. **Load.** Read `AGENTS.md`, `GLOSSARY.md` and `docs/adr/`. Leave `CARGO_TARGET_DIR` unset: every worktree builds into its own `target/`. Worktrees sharing one run each other's test binaries.
 
 2. **Claim specs.** Find specs with at least one frontier ticket and no `orchestrating` label. Add the label to each.
 
@@ -26,11 +26,11 @@ Talk to subagents in **context pointers**: issue numbers, branch names, paths. N
    - `git fetch origin`. If `origin/spec/<slug>` exists, create `spec/<slug>` from it; otherwise from `origin/main`. Leave it unchecked-out: mergers switch to it in their own worktrees.
    - If the spec has no `## Explorer notes` comment, start the `explorer` subagent with the spec number and wait for it.
 
-4. **Fill slots.** Keep at most 2 `implementer` subagents running, in the background. For each free slot, take the lowest-numbered frontier ticket across claimed specs, assign it to `$(gh api user --jq .login)`, and start an implementer with: ticket number, spec number, `spec/<slug>`, `TARGET`.
+4. **Fill slots.** Keep at most 2 `implementer` subagents running, in the background. For each free slot, take the lowest-numbered frontier ticket across claimed specs, assign it to `$(gh api user --jq .login)`, and start an implementer with: ticket number, spec number, `spec/<slug>`.
 
 5. **Handle each report** as it arrives:
-   - `status: done`, `gate: pass` → start a `merger` (foreground, one at a time) with the ticket branch, `spec/<slug>`, `TARGET`.
-     - `merged <sha>` → comment `Merged into spec/<slug> at <sha>` on the ticket, close it, run `git worktree remove` on the implementer's worktree, and delete the branch with `git update-ref -d refs/heads/ticket/<n>-<slug>` once `git merge-base --is-ancestor` confirms it is in `spec/<slug>`.
+   - `status: done`, `gate: pass` → start a `merger` (foreground, one at a time) with the ticket branch and `spec/<slug>`.
+     - `merged <sha>` → comment `Merged into spec/<slug> at <sha>` on the ticket, close it, run `git worktree remove` on the implementer's and the merger's worktrees (each `target/` is about 6 GB), and delete the branch with `git update-ref -d refs/heads/ticket/<n>-<slug>` once `git merge-base --is-ancestor` confirms it is in `spec/<slug>`.
      - `conflict` → start a fresh implementer on the same ticket, told to check out the existing `ticket/<n>-<slug>`, merge the `spec/<slug>` tip into it, resolve, and pass the gate.
      - `gate-fail` → treat as an implementer gate failure.
    - Gate failure → one retry: a fresh implementer on the existing branch, given the failing step. A second failure is a **stop**.

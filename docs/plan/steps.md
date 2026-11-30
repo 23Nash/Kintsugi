@@ -40,19 +40,23 @@ flowchart LR
   M1 --> M2[M2 Codeforces sync]
   M1 --> M3[M3 Review engine]
   M0 --> M4a[M4a App shell]
-  M4a --> M4b[M4b Screens]
-  M2 --> M4b
-  M3 --> M4b
-  M4b --> M5[M5 Weak topics]
+  M4a --> M4b1[M4b.1 Settings and sync indicator]
+  M2 --> M4b1
+  M4a --> M4b2[M4b.2 Problems and Today]
+  M2 --> M4b2
+  M3 --> M4b2
+  M4b1 --> M5[M5 Weak topics]
+  M4b2 --> M5[M5 Weak topics]
   M2 --> M6[M6 AtCoder]
-  M4b --> M7[M7 Hardening]
+  M4b1 --> M7[M7 Hardening]
+  M4b2 --> M7[M7 Hardening]
 ```
 
 In words:
 
 1. M0 comes first.
 2. Then three tracks can run side by side: M1 → M2, M1 → M3, and M4a.
-3. M4b needs M2 and M3.
+3. M4b's Settings and sync indicator (items 1 and 2) need M2. Its Problems list, Problem detail and Today (items 3 to 5) need M2 and M3.
 4. M5, M6 and M7 come last.
 
 The first point where you can use the app for real is after M2 and the first screens of M4b: add your handle, sync, and browse your problems.
@@ -78,7 +82,13 @@ Each numbered item below is one small PR that passes the done gate by itself.
 7. **Logging and crash reports.** Write logs to a file, and record panics instead of the app vanishing silently.
 8. **Content security policy.** Stop the app window loading anything from outside the app. Check it in a real window on Windows.
 
-**Done when:** the dev app uses its own database file, and a migration always makes a backup first.
+**Done when:**
+
+- the dev app uses its own database file, and a migration always makes a backup first;
+- a forced panic writes a crash log;
+- logs land in the log file;
+- the content security policy blocks an external load in a real Windows window;
+- CI runs once per PR.
 
 ## M1: Database tables and core functions
 
@@ -190,7 +200,7 @@ This needs only M0, so it can start early. New UI pieces must use the color toke
 
 ## Decisions you need to make
 
-Each has a default the plan already assumes. You only need to answer where you disagree.
+Each lists a suggested default. A step that depends on an unanswered decision waits for your answer. Each answer is recorded in `docs/adr/`.
 
 **These change the most:**
 
@@ -208,7 +218,7 @@ Each has a default the plan already assumes. You only need to answer where you d
 **These can wait until their milestone:**
 
 6. **Sync timing?** Default: manual, plus on launch if the last sync is over 15 minutes old. An hourly background sync comes in M7.
-7. **Is the repo public?** A Windows CI job costs twice the minutes on a private repo.
+7. **Is the repo public?** Answered: yes, so the Windows CI job is free and stays in M7. See [ADR 0002](../adr/0002-windows-ci-in-m7.md).
 8. **Allow `codeforces.com` and `v2.tauri.app` for cloud sessions?** Otherwise you record the API fixtures locally.
 9. **If the default TLS library won't build on Windows, use `ring`?** Default: yes.
 10. **Topic level: use your live Codeforces rating, or work it out from your solves?** Default: worked out, with a manual override in settings.
@@ -217,6 +227,10 @@ Each has a default the plan already assumes. You only need to answer where you d
 13. **Count gym, virtual and practice submissions?** Default: yes, all the same.
 14. **Feature folders?** Default: flat, one per feature, such as `src/features/today/`.
 15. **Remember the theme in browser storage, so it doesn't flash at launch?** Default: yes.
+
+**Answer alongside 1 to 5, before M3:**
+
+16. **Does a problem keep its gold (Repaired) after a later lapse?** Default: yes, gold stays.
 
 ## What hasn't been checked
 

@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # check-attribution.sh reads every commit in the PR
 
       # Lints this workflow; shellcheck (preinstalled on Ubuntu runners) checks the run scripts.
       - name: Lint workflows with actionlint
@@ -23,6 +25,13 @@ jobs:
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.12/scripts/download-actionlint.bash) 1.7.12
           ./actionlint -color
         shell: bash
+
+      - name: Check commit attribution
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/check-attribution.sh "$BASE" "$HEAD"
 
       # Packages from https://v2.tauri.app/start/prerequisites/ (Debian/Ubuntu).
       - name: Install Tauri system packages
