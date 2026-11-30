@@ -38,16 +38,20 @@ flowchart LR
   M1 --> M2[M2 Codeforces sync]
   M1 --> M3[M3 Review engine]
   M0 --> M4a[M4a UI follow-ups and app shell]
-  M4a --> M4b[M4b Feature screens]
-  M2 --> M4b
-  M3 --> M4b
+  M4a --> M4b1[M4b.1 Settings and sync indicator]
+  M2 --> M4b1
+  M4a --> M4b2[M4b.2 Problems and Today]
+  M2 --> M4b2
+  M3 --> M4b2
   M3 --> M5[M5 Weak topics]
-  M4b --> M5
+  M4b1 --> M5
+  M4b2 --> M5
   M2 --> M6[M6 AtCoder]
-  M4b --> M7[M7 Hardening]
+  M4b1 --> M7[M7 Hardening]
+  M4b2 --> M7
 ```
 
-M2 and M3 can run in parallel once M1's submissions table exists. M4a needs only M0's ESLint change, so it can run alongside M1. In M4b, accounts, the sync indicator and the problems list need M2; Today needs M3.
+M2 and M3 can run in parallel once M1's submissions table exists. M4a needs only M0's ESLint change, so it can run alongside M1. In M4b, settings (accounts, preferences) and the sync indicator need M2; the problems list, problem detail and Today need M2 and M3.
 
 ## Reconciled decisions
 
@@ -147,7 +151,7 @@ Deferred past v1: LeetCode (needs session cookies, keychain storage and Terms of
 
 ## Decisions for you
 
-Ordered by how much they change the work. The default is what the plan assumes if you say nothing.
+Ordered by how much they change the work. A step that depends on an unanswered decision waits for your answer; the default is a suggestion. Each answer is recorded in `docs/adr/`.
 
 | #   | Question                                                                                                                                                                                                                                              | Default assumed                                                                                                                |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -157,7 +161,7 @@ Ordered by how much they change the work. The default is what the plan assumes i
 | 4   | Remove `panic = "abort"` from the release profile, so a crashing sync task doesn't silently kill the app?                                                                                                                                             | Yes, remove it.                                                                                                                |
 | 5   | Build the UI follow-ups and app shell (M4a) alongside M1, now that the design system is merged?                                                                                                                                                       | Yes, right after M0.                                                                                                           |
 | 6   | Sync triggers.                                                                                                                                                                                                                                        | Manual, plus on launch if the last sync is over 15 min old. Periodic hourly in M7.                                             |
-| 7   | Is the repo public? A Windows CI job costs 2× minutes on a private repo.                                                                                                                                                                              | Add the job in M7 either way.                                                                                                  |
+| 7   | Is the repo public?                                                                                                                                                                                                                                   | Answered: yes. The Windows CI job stays in M7 ([ADR 0002](../adr/0002-windows-ci-in-m7.md)).                                   |
 | 8   | Allow `codeforces.com` and `v2.tauri.app` in this cloud environment so agents can check docs and record fixtures?                                                                                                                                     | Ask before implementing M2; otherwise you record the fixtures locally.                                                         |
 | 9   | If aws-lc-rs still won't build on Windows with Build Tools 2026, is `ring` fine?                                                                                                                                                                      | Yes.                                                                                                                           |
 | 10  | Topic level: your live Codeforces rating, or inferred from your solves?                                                                                                                                                                               | Inferred, with an optional override in settings.                                                                               |
@@ -166,6 +170,7 @@ Ordered by how much they change the work. The default is what the plan assumes i
 | 13  | Do gym, virtual and practice submissions count?                                                                                                                                                                                                       | Yes, all count the same.                                                                                                       |
 | 14  | Feature folders flat (`src/features/today/`) or under `src/features/tracker/`?                                                                                                                                                                        | Flat, one per domain. `tracker/.gitkeep` is removed.                                                                           |
 | 15  | Cache the theme in `localStorage` so it doesn't flash at launch? (The database stays the source of truth.)                                                                                                                                            | Yes.                                                                                                                           |
+| 16  | Does a problem keep its gold (Repaired) after a later lapse? Answer alongside 1 to 5, before M3.                                                                                                                                                      | Yes, gold stays.                                                                                                               |
 
 Smaller questions are listed at the end of each appendix.
 
