@@ -1,0 +1,64 @@
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 40rem;
+}
+
+.settings-page__accounts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.settings-page__list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-page__account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-page__handle {
+  font: var(--type-body-strong);
+}
+
+.settings-page__account .settings-page__muted {
+  flex: 1;
+}
+
+.settings-page__muted {
+  color: var(--text-muted);
+}
+
+.settings-page__form {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.settings-page__form .ui-field {
+  flex: 1;
+}
+
+/* Line up with the input: the label's 16px line plus the field gap. */
+.settings-page__form .ui-button {
+  margin-top: calc(var(--space-4) + var(--space-1));
+}
+
+.settings-page__error {
+  color: var(--danger);
+}
+
+.settings-page__about {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
