@@ -211,11 +211,11 @@ pub async fn health(pool: &SqlitePool) -> Result<Health> {
 #[cfg(test)]
 mod tests {
     use super::free_backup_path;
+    use crate::test_dir::unique_dir;
 
     #[test]
     fn free_backup_path_avoids_existing_names() {
-        let dir = std::env::temp_dir().join(format!("kintsugi-free-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = unique_dir("free").unwrap();
         let first = free_backup_path(&dir, "20260101T000000Z", 7);
         assert!(first.ends_with("kintsugi-20260101T000000Z-pre-7.db"));
         std::fs::write(&first, b"x").unwrap();
