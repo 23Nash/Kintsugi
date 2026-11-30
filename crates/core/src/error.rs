@@ -31,6 +31,18 @@ pub enum Error {
 
     #[error("this database has a migration this app does not know (version {version})")]
     UnknownMigration { version: i64 },
+
+    /// The request never got an answer: offline, DNS, TLS, timeout.
+    #[error("network error: {0}")]
+    Network(String),
+
+    /// The judge kept asking us to slow down after every retry.
+    #[error("the judge is rate limiting requests; try again in a minute")]
+    RateLimited,
+
+    /// The judge answered with an error or something we can't read.
+    #[error("{0}")]
+    Upstream(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

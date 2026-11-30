@@ -1,0 +1,133 @@
+{
+  "status": "OK",
+  "result": [
+    {
+      "id": 98212910,
+      "contestId": 1431,
+      "creationTimeSeconds": 1605194250,
+      "relativeTimeSeconds": 2550,
+      "problem": {
+        "contestId": 1431,
+        "index": "H",
+        "name": "Rogue-like Game",
+        "type": "PROGRAMMING",
+        "rating": 2600,
+        "tags": ["*special", "brute force", "greedy", "two pointers"]
+      },
+      "author": {
+        "contestId": 1431,
+        "participantId": 105309450,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "startTimeSeconds": 1605191700
+      },
+      "programmingLanguage": "Kotlin 1.4",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 71,
+      "timeConsumedMillis": 1403,
+      "memoryConsumedBytes": 20787200
+    },
+    {
+      "id": 98211527,
+      "contestId": 1431,
+      "creationTimeSeconds": 1605193427,
+      "relativeTimeSeconds": 1727,
+      "problem": {
+        "contestId": 1431,
+        "index": "G",
+        "name": "Number Deletion Game",
+        "type": "PROGRAMMING",
+        "rating": 2100,
+        "tags": ["*special", "dp", "games", "greedy"]
+      },
+      "author": {
+        "contestId": 1431,
+        "participantId": 105309450,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "startTimeSeconds": 1605191700
+      },
+      "programmingLanguage": "Kotlin 1.4",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 72,
+      "timeConsumedMillis": 202,
+      "memoryConsumedBytes": 2252800
+    },
+    {
+      "id": 98210807,
+      "contestId": 1431,
+      "creationTimeSeconds": 1605193021,
+      "relativeTimeSeconds": 1321,
+      "problem": {
+        "contestId": 1431,
+        "index": "F",
+        "name": "Neural Network Problem",
+        "type": "PROGRAMMING",
+        "rating": 2100,
+        "tags": ["*special", "binary search", "greedy"]
+      },
+      "author": {
+        "contestId": 1431,
+        "participantId": 105309450,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "startTimeSeconds": 1605191700
+      },
+      "programmingLanguage": "Kotlin 1.4",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 73,
+      "timeConsumedMillis": 2121,
+      "memoryConsumedBytes": 7782400
+    },
+    {
+      "id": 98210075,
+      "contestId": 1431,
+      "creationTimeSeconds": 1605192599,
+      "relativeTimeSeconds": 899,
+      "problem": {
+        "contestId": 1431,
+        "index": "E",
+        "name": "Chess Match",
+        "type": "PROGRAMMING",
+        "rating": 2000,
+        "tags": ["*special"]
+      },
+      "author": {
+        "contestId": 1431,
+        "participantId": 105309450,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "startTimeSeconds": 1605191700
+      },
+      "programmingLanguage": "Kotlin 1.4",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 7,
+      "timeConsumedMillis": 280,
+      "memoryConsumedBytes": 2355200
+    }
+  ]
+}

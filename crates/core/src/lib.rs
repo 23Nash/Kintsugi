@@ -6,6 +6,7 @@ pub mod accounts;
 pub mod db;
 pub mod error;
 pub mod settings;
+pub mod sync;
 pub mod time;
 pub mod tracker;
 
