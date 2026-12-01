@@ -11,11 +11,11 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::settings::get_settings;
+use crate::settings::{get_settings, track_failures_cutoff};
 use crate::time::{end_of_local_day, iso_from_unix};
 use crate::tracker::Verdict;
 use crate::{Error, Pool, Result};
-use attempt::{Sub, attempts};
+use attempt::{Outcome, Sub, attempts};
 use queue::{Candidate, build_queue};
 use schedule::{Event, Review, State, fold};
 
@@ -67,6 +67,27 @@ pub struct ProblemSummary {
     pub review_step: Option<usize>,
 }
 
+/// One submission on a problem's detail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionRow {
+    pub id: i64,
+    pub verdict: Verdict,
+    pub raw_verdict: Option<String>,
+    pub language: Option<String>,
+    pub submitted_at: String,
+    pub time_ms: Option<i64>,
+    pub memory_bytes: Option<i64>,
+}
+
+/// A problem's summary and every submission on it, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemDetail {
+    pub problem: ProblemSummary,
+    pub submissions: Vec<SubmissionRow>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TodayQueue {
@@ -103,6 +124,7 @@ impl OwnerAction {
 /// Folds every problem that has submissions or actions.
 async fn folds(pool: &Pool) -> Result<HashMap<i64, Review>> {
     let settings = get_settings(pool).await?;
+    let cutoff = track_failures_cutoff(pool).await?;
     let subs: Vec<(i64, i64, String)> = sqlx::query_as(
         "SELECT problem_id, unixepoch(submitted_at), verdict FROM submissions
          ORDER BY problem_id, submitted_at, id",
@@ -128,7 +150,15 @@ async fn folds(pool: &Pool) -> Result<HashMap<i64, Review>> {
     for (problem_id, list) in by_problem {
         let entry = events.entry(problem_id).or_default();
         for a in attempts(&list, settings.session_gap_secs, threshold) {
-            entry.push((a.at, Event::Attempt(a.outcome)));
+            let old = cutoff.is_some_and(|c| a.at < c);
+            entry.push((
+                a.at,
+                match a.outcome {
+                    Outcome::Failed if old => Event::History { solved: false },
+                    Outcome::Struggled if old => Event::History { solved: true },
+                    outcome => Event::Attempt(outcome),
+                },
+            ));
         }
     }
     for (problem_id, kind, until, at) in actions {
@@ -211,6 +241,63 @@ pub async fn list_problems(pool: &Pool) -> Result<Vec<ProblemSummary>> {
             summary(row, review)
         })
         .collect())
+}
+
+type SubmissionDbRow = (
+    i64,
+    String,
+    Option<String>,
+    Option<String>,
+    String,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// One problem with its status and every submission, newest first.
+/// A missing id is `NotFound`.
+pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
+    let row: ProblemRow = sqlx::query_as(
+        "SELECT p.id, p.judge, p.external_id, p.name, p.url, p.rating,
+                COUNT(s.id), MAX(s.submitted_at)
+         FROM problems p LEFT JOIN submissions s ON s.problem_id = p.id
+         WHERE p.id = ?
+         GROUP BY p.id",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(Error::NotFound)?;
+    let reviews = folds(pool).await?;
+    let problem = summary(row, reviews.get(&id));
+
+    let rows: Vec<SubmissionDbRow> = sqlx::query_as(
+        "SELECT id, verdict, raw_verdict, language, submitted_at, time_ms, memory_bytes
+         FROM submissions WHERE problem_id = ?
+         ORDER BY submitted_at DESC, id DESC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    let submissions = rows
+        .into_iter()
+        .map(
+            |(id, verdict, raw_verdict, language, submitted_at, time_ms, memory_bytes)| {
+                Ok(SubmissionRow {
+                    id,
+                    verdict: Verdict::from_db(&verdict)?,
+                    raw_verdict,
+                    language,
+                    submitted_at,
+                    time_ms,
+                    memory_bytes,
+                })
+            },
+        )
+        .collect::<Result<Vec<_>>>()?;
+    Ok(ProblemDetail {
+        problem,
+        submissions,
+    })
 }
 
 /// Today's reviews for an owner `utc_offset_secs` east of UTC.

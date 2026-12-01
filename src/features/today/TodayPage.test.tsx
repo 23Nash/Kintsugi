@@ -120,4 +120,82 @@ describe("TodayPage", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("not found");
     expect(screen.getByRole("list", { name: "Reviews" })).toBeTruthy();
   });
+
+  describe("keyboard", () => {
+    const second = { ...problem, id: 10, name: "Second One" };
+
+    async function ready() {
+      vi.mocked(api.todayQueue).mockResolvedValue(
+        queue({ items: [problem, second] }),
+      );
+      vi.mocked(api.recordAction).mockResolvedValue();
+      render(<TodayPage dataVersion={0} />);
+      await screen.findByRole("list", { name: "Reviews" });
+    }
+
+    it("marks the first item selected and moves with J and K", async () => {
+      await ready();
+      const rows = screen.getAllByRole("listitem");
+      expect(rows[0]?.getAttribute("aria-current")).toBe("true");
+      fireEvent.keyDown(window, { key: "j" });
+      await waitFor(() =>
+        expect(rows[1]?.getAttribute("aria-current")).toBe("true"),
+      );
+      expect(rows[0]?.getAttribute("aria-current")).toBeNull();
+      fireEvent.keyDown(window, { key: "k" });
+      await waitFor(() =>
+        expect(rows[0]?.getAttribute("aria-current")).toBe("true"),
+      );
+    });
+
+    it("acts on the selected item and announces it", async () => {
+      await ready();
+      fireEvent.keyDown(window, { key: "j" });
+      fireEvent.keyDown(window, { key: "2" });
+      await waitFor(() =>
+        expect(api.recordAction).toHaveBeenCalledWith(10, "failed"),
+      );
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toBe(
+          "Marked Second One failed; it comes back in 3 days",
+        ),
+      );
+    });
+
+    it("ignores keys from fields, dialogs, handled events and Shift", async () => {
+      await ready();
+      const input = document.createElement("input");
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      const inside = document.createElement("button");
+      dialog.appendChild(inside);
+      document.body.append(input, dialog);
+      fireEvent.keyDown(input, { key: "1" });
+      fireEvent.keyDown(inside, { key: "1" });
+      fireEvent.keyDown(window, { key: "1", shiftKey: true });
+      const handled = new KeyboardEvent("keydown", {
+        key: "1",
+        cancelable: true,
+      });
+      handled.preventDefault();
+      window.dispatchEvent(handled);
+      input.remove();
+      dialog.remove();
+      expect(api.recordAction).not.toHaveBeenCalled();
+    });
+
+    it("ignores action keys while an action runs", async () => {
+      await ready();
+      vi.mocked(api.recordAction).mockReturnValue(new Promise(() => {}));
+      fireEvent.keyDown(window, { key: "1" });
+      fireEvent.keyDown(window, { key: "3" });
+      await waitFor(() => expect(api.recordAction).toHaveBeenCalledTimes(1));
+      expect(api.recordAction).toHaveBeenCalledWith(9, "solved");
+    });
+
+    it("shows each button's key", async () => {
+      await ready();
+      expect(document.querySelectorAll("kbd").length).toBe(8);
+    });
+  });
 });

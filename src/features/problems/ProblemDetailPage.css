@@ -1,0 +1,32 @@
+.problem-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 56rem;
+}
+
+.problem-detail__header {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.problem-detail__id,
+.problem-detail__rating,
+.problem-detail__meta {
+  color: var(--text-muted);
+}
+
+.problem-detail__id {
+  font: var(--type-mono-small);
+}
+
+.problem-detail__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.problem-detail__error {
+  color: var(--danger);
+}

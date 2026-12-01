@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { AppShell } from "./AppShell";
@@ -12,6 +19,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     onSyncStatus: vi.fn(),
     todayQueue: vi.fn(),
     listProblems: vi.fn(),
+    getProblem: vi.fn(),
     listAccounts: vi.fn(),
     health: vi.fn(),
   };
@@ -77,5 +85,117 @@ describe("AppShell", () => {
 
     expect(await screen.findByText("Starting sync…")).toBeTruthy();
     expect(api.startSync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the Problems filter when leaving and returning", async () => {
+    vi.mocked(api.listProblems).mockResolvedValue([
+      {
+        id: 1,
+        judge: "codeforces",
+        externalId: "1/A",
+        name: "Alpha",
+        url: null,
+        rating: null,
+        status: "broken",
+        everRepaired: false,
+        submissions: 1,
+        lastSubmittedAt: null,
+        dueAt: null,
+        reviewStep: null,
+      },
+    ]);
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems" }));
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "alp" },
+    });
+    fireEvent.change(screen.getByLabelText("Status"), {
+      target: { value: "broken" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Problems" }));
+
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>("Search")).value,
+    ).toBe("alp");
+    expect(screen.getByLabelText<HTMLSelectElement>("Status").value).toBe(
+      "broken",
+    );
+  });
+
+  it("opens a problem and Back keeps the Problems filter", async () => {
+    const summary: api.ProblemSummary = {
+      id: 1,
+      judge: "codeforces",
+      externalId: "1/A",
+      name: "Alpha",
+      url: null,
+      rating: null,
+      status: "broken",
+      everRepaired: false,
+      submissions: 1,
+      lastSubmittedAt: null,
+      dueAt: null,
+      reviewStep: null,
+    };
+    vi.mocked(api.listProblems).mockResolvedValue([summary]);
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary,
+      submissions: [],
+    });
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems" }));
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "alp" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Alpha",
+    );
+    expect(api.getProblem).toHaveBeenCalledWith(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Problems" }));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>("Search")).value,
+    ).toBe("alp");
+  });
+
+  const account = (lastSuccessAt: string | null) => ({
+    id: 1,
+    judge: "codeforces",
+    handle: "tourist",
+    createdAt: "2026-01-01T00:00:00Z",
+    lastSuccessAt,
+    lastError: null,
+  });
+
+  it("syncs once on launch when an account is stale", async () => {
+    vi.mocked(api.startSync).mockResolvedValue({ alreadyRunning: false });
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      account(new Date(Date.now() - 16 * 60_000).toISOString()),
+    ]);
+    render(
+      <StrictMode>
+        <AppShell />
+      </StrictMode>,
+    );
+    expect(await screen.findByText("Starting sync…")).toBeTruthy();
+    await waitFor(() => expect(api.startSync).toHaveBeenCalledOnce());
+  });
+
+  it("does not sync on launch when the data is fresh", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      account(new Date(Date.now() - 60_000).toISOString()),
+    ]);
+    render(
+      <StrictMode>
+        <AppShell />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(api.listAccounts).toHaveBeenCalled());
+    await screen.findByRole("heading", { level: 1 });
+    expect(api.startSync).not.toHaveBeenCalled();
   });
 });

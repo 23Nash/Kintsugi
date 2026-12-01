@@ -83,6 +83,10 @@ export type Settings = {
   dailyCap: number;
   struggleThreshold: number;
   sessionGapSecs: number;
+  /** The chosen "track failures since" date (ISO UTC), or null for the default. */
+  trackFailuresSince: string | null;
+  /** The date in force; null while there is no handle, meaning no cutoff. */
+  effectiveTrackFailuresSince: string | null;
 };
 
 export type SyncStatus = {
@@ -114,6 +118,32 @@ export type ProblemSummary = {
   dueAt: string | null;
   /** 1-based review number on the ladder, while one is scheduled. */
   reviewStep: number | null;
+};
+
+export type SubmissionVerdict =
+  | "accepted"
+  | "wrong"
+  | "time"
+  | "memory"
+  | "runtime"
+  | "compile"
+  | "pending"
+  | "other";
+
+export type SubmissionRow = {
+  id: number;
+  verdict: SubmissionVerdict;
+  rawVerdict: string | null;
+  language: string | null;
+  submittedAt: string;
+  timeMs: number | null;
+  memoryBytes: number | null;
+};
+
+export type ProblemDetail = {
+  problem: ProblemSummary;
+  /** Newest first. */
+  submissions: SubmissionRow[];
 };
 
 export type TodayQueue = {
@@ -151,6 +181,11 @@ export function setDailyCap(cap: number): Promise<Settings> {
   return call<Settings>("set_daily_cap", { cap });
 }
 
+/** Sets the date (`YYYY-MM-DD`), or restores the default with null. */
+export function setTrackFailuresSince(date: string | null): Promise<Settings> {
+  return call<Settings>("set_track_failures_since", { date });
+}
+
 export function syncStatus(): Promise<SyncStatus> {
   return call<SyncStatus>("sync_status");
 }
@@ -169,6 +204,11 @@ export function onSyncStatus(
 
 export function listProblems(): Promise<ProblemSummary[]> {
   return call<ProblemSummary[]>("list_problems");
+}
+
+/** A missing problem rejects with a `notFound` error. */
+export function getProblem(id: number): Promise<ProblemDetail> {
+  return call<ProblemDetail>("get_problem", { id });
 }
 
 export function todayQueue(): Promise<TodayQueue> {
