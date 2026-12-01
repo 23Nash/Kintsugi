@@ -1,7 +1,9 @@
-import { useReducer } from "react";
+import { useEffect, useReducer, useRef } from "react";
+import { listAccounts } from "../../lib/api";
 import { ProblemsPage } from "../problems/ProblemsPage";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SyncIndicator } from "../sync/SyncIndicator";
+import { shouldSyncOnLaunch } from "../sync/launchSync";
 import { useSync } from "../sync/useSync";
 import { TodayPage } from "../today/TodayPage";
 import { SCREENS, initialNavState, navReducer } from "./navMachine";
@@ -12,6 +14,24 @@ export function AppShell() {
   const [nav, dispatch] = useReducer(navReducer, initialNavState);
   const sync = useSync();
   const dataVersion = sync.state.finishedRuns;
+
+  // Once per app run, including StrictMode's double effect (refs survive it).
+  const launchChecked = useRef(false);
+  const start = sync.start;
+  useEffect(() => {
+    let cancelled = false;
+    listAccounts().then(
+      (accounts) => {
+        if (cancelled || launchChecked.current) return;
+        launchChecked.current = true;
+        if (shouldSyncOnLaunch(accounts, Date.now())) start();
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [start]);
 
   return (
     <div className="app-shell">
