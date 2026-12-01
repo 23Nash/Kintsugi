@@ -86,6 +86,43 @@ describe("AppShell", () => {
     expect(api.startSync).toHaveBeenCalledOnce();
   });
 
+  it("keeps the Problems filter when leaving and returning", async () => {
+    vi.mocked(api.listProblems).mockResolvedValue([
+      {
+        id: 1,
+        judge: "codeforces",
+        externalId: "1/A",
+        name: "Alpha",
+        url: null,
+        rating: null,
+        status: "broken",
+        everRepaired: false,
+        submissions: 1,
+        lastSubmittedAt: null,
+        dueAt: null,
+        reviewStep: null,
+      },
+    ]);
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems" }));
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "alp" },
+    });
+    fireEvent.change(screen.getByLabelText("Status"), {
+      target: { value: "broken" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Problems" }));
+
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>("Search")).value,
+    ).toBe("alp");
+    expect(screen.getByLabelText<HTMLSelectElement>("Status").value).toBe(
+      "broken",
+    );
+  });
+
   const account = (lastSuccessAt: string | null) => ({
     id: 1,
     judge: "codeforces",

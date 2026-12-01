@@ -25,6 +25,16 @@
   font: var(--type-mono-small);
 }
 
+.problems-page__filters {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.problems-page__more {
+  color: var(--text-muted);
+}
+
 .problems-page__error {
   color: var(--danger);
 }
