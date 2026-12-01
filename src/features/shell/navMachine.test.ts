@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialNavState, navReducer } from "./navMachine";
+import { initialNavState, navReducer, sectionOf } from "./navMachine";
 
 describe("navReducer", () => {
   it("starts on Today and moves between screens", () => {
@@ -12,5 +12,26 @@ describe("navReducer", () => {
     expect(navReducer(problems, { type: "navigate", screen: "problems" })).toBe(
       problems,
     );
+  });
+
+  it("opens a problem and goes Back to Problems", () => {
+    const open = navReducer(initialNavState, {
+      type: "openProblem",
+      problemId: 42,
+    });
+    expect(open).toEqual({ screen: "problem", problemId: 42 });
+    expect(sectionOf(open)).toBe("problems");
+    expect(navReducer(open, { type: "back" })).toEqual({ screen: "problems" });
+  });
+
+  it("leaves a problem through the sidebar, and ignores Back elsewhere", () => {
+    const open = navReducer(initialNavState, {
+      type: "openProblem",
+      problemId: 1,
+    });
+    expect(navReducer(open, { type: "navigate", screen: "today" })).toEqual({
+      screen: "today",
+    });
+    expect(navReducer(initialNavState, { type: "back" })).toBe(initialNavState);
   });
 });

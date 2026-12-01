@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 import { listProblems, toApiError, type ProblemSummary } from "../../lib/api";
 import { ago, dueLabel } from "../../lib/time";
+import { Button } from "../../ui/Button/Button";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
 import { Input } from "../../ui/Input/Input";
 import { Select } from "../../ui/Select/Select";
@@ -24,16 +25,23 @@ export type ProblemsPageProps = {
   /** Owned by the shell, so it survives leaving the screen. */
   filter: ProblemsFilter;
   onFilterChange: (event: ProblemsFilterEvent) => void;
+  /** Opens a problem's detail. */
+  onOpenProblem: (id: number) => void;
 };
 
-function columns(now: Date): Column<ProblemSummary>[] {
+function columns(
+  now: Date,
+  onOpen: (id: number) => void,
+): Column<ProblemSummary>[] {
   return [
     {
       key: "problem",
       header: "Problem",
       cell: (p) => (
         <span className="problems-page__name">
-          <span>{p.name}</span>
+          <Button variant="ghost" size="sm" onClick={() => onOpen(p.id)}>
+            {p.name}
+          </Button>
           <span className="problems-page__id">{p.externalId}</span>
         </span>
       ),
@@ -78,6 +86,7 @@ export function ProblemsPage({
   dataVersion,
   filter,
   onFilterChange,
+  onOpenProblem,
 }: ProblemsPageProps) {
   const [state, dispatch] = useReducer(problemsReducer, initialProblemsState);
 
@@ -177,7 +186,7 @@ export function ProblemsPage({
             <>
               <Table
                 caption="Problems"
-                columns={columns(new Date())}
+                columns={columns(new Date(), onOpenProblem)}
                 rows={shown.rows}
                 rowKey={(p) => String(p.id)}
                 zebra

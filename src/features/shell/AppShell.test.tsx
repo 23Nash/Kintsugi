@@ -19,6 +19,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     onSyncStatus: vi.fn(),
     todayQueue: vi.fn(),
     listProblems: vi.fn(),
+    getProblem: vi.fn(),
     listAccounts: vi.fn(),
     health: vi.fn(),
   };
@@ -121,6 +122,44 @@ describe("AppShell", () => {
     expect(screen.getByLabelText<HTMLSelectElement>("Status").value).toBe(
       "broken",
     );
+  });
+
+  it("opens a problem and Back keeps the Problems filter", async () => {
+    const summary: api.ProblemSummary = {
+      id: 1,
+      judge: "codeforces",
+      externalId: "1/A",
+      name: "Alpha",
+      url: null,
+      rating: null,
+      status: "broken",
+      everRepaired: false,
+      submissions: 1,
+      lastSubmittedAt: null,
+      dueAt: null,
+      reviewStep: null,
+    };
+    vi.mocked(api.listProblems).mockResolvedValue([summary]);
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary,
+      submissions: [],
+    });
+    render(<AppShell />);
+    fireEvent.click(await screen.findByRole("button", { name: "Problems" }));
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "alp" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Alpha",
+    );
+    expect(api.getProblem).toHaveBeenCalledWith(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to Problems" }));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>("Search")).value,
+    ).toBe("alp");
   });
 
   const account = (lastSuccessAt: string | null) => ({

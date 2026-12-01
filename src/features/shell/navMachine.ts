@@ -1,5 +1,6 @@
 // Pure navigation state for the app shell. No React, no I/O.
 
+/** A sidebar section. */
 export type Screen = "today" | "problems" | "settings";
 
 export const SCREENS: { screen: Screen; label: string }[] = [
@@ -8,12 +9,28 @@ export const SCREENS: { screen: Screen; label: string }[] = [
   { screen: "settings", label: "Settings" },
 ];
 
-export type NavState = { screen: Screen };
+export type NavState =
+  { screen: Screen } | { screen: "problem"; problemId: number };
 
-export type NavEvent = { type: "navigate"; screen: Screen };
+export type NavEvent =
+  | { type: "navigate"; screen: Screen }
+  | { type: "openProblem"; problemId: number }
+  | { type: "back" };
 
 export const initialNavState: NavState = { screen: "today" };
 
+/** The sidebar section a screen belongs to. */
+export function sectionOf(state: NavState): Screen {
+  return state.screen === "problem" ? "problems" : state.screen;
+}
+
 export function navReducer(state: NavState, event: NavEvent): NavState {
-  return event.screen === state.screen ? state : { screen: event.screen };
+  switch (event.type) {
+    case "navigate":
+      return event.screen === state.screen ? state : { screen: event.screen };
+    case "openProblem":
+      return { screen: "problem", problemId: event.problemId };
+    case "back":
+      return state.screen === "problem" ? { screen: "problems" } : state;
+  }
 }

@@ -4,13 +4,14 @@ import {
   initialProblemsFilter,
   problemsFilterReducer,
 } from "../problems/problemsFilter";
+import { ProblemDetailPage } from "../problems/ProblemDetailPage";
 import { ProblemsPage } from "../problems/ProblemsPage";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SyncIndicator } from "../sync/SyncIndicator";
 import { shouldSyncOnLaunch } from "../sync/launchSync";
 import { useSync } from "../sync/useSync";
 import { TodayPage } from "../today/TodayPage";
-import { SCREENS, initialNavState, navReducer } from "./navMachine";
+import { SCREENS, initialNavState, navReducer, sectionOf } from "./navMachine";
 import "./AppShell.css";
 
 /** Sidebar with the sections and the sync indicator; the open screen beside it. */
@@ -51,7 +52,7 @@ export function AppShell() {
               <button
                 type="button"
                 className="app-shell__link"
-                aria-current={nav.screen === screen ? "page" : undefined}
+                aria-current={sectionOf(nav) === screen ? "page" : undefined}
                 onClick={() => dispatch({ type: "navigate", screen })}
               >
                 {label}
@@ -75,6 +76,16 @@ export function AppShell() {
             dataVersion={dataVersion}
             filter={problemsFilter}
             onFilterChange={filterDispatch}
+            onOpenProblem={(problemId) =>
+              dispatch({ type: "openProblem", problemId })
+            }
+          />
+        )}
+        {nav.screen === "problem" && (
+          <ProblemDetailPage
+            problemId={nav.problemId}
+            dataVersion={dataVersion}
+            onBack={() => dispatch({ type: "back" })}
           />
         )}
         {nav.screen === "settings" && (
