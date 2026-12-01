@@ -75,4 +75,38 @@ describe("todayReducer", () => {
     expect(failed.load).toBe("failed");
     expect(todayReducer(failed, { type: "load" }).load).toBe("loading");
   });
+
+  describe("selection", () => {
+    const second = { ...problem, id: 10, name: "Other" };
+    const two = { ...queue, items: [problem, second] };
+    const loaded = todayReducer(initialTodayState, {
+      type: "loaded",
+      queue: two,
+    });
+
+    it("selects the first item on load", () => {
+      expect(loaded.selected).toBe(0);
+    });
+
+    it("moves with J and K and stops at the ends", () => {
+      const down = todayReducer(loaded, { type: "selectMoved", delta: 1 });
+      expect(down.selected).toBe(1);
+      expect(todayReducer(down, { type: "selectMoved", delta: 1 })).toBe(down);
+      const up = todayReducer(down, { type: "selectMoved", delta: -1 });
+      expect(up.selected).toBe(0);
+      expect(todayReducer(up, { type: "selectMoved", delta: -1 })).toBe(up);
+    });
+
+    it("clamps when the queue reloads shorter", () => {
+      const down = todayReducer(loaded, { type: "selectMoved", delta: 1 });
+      const reloading = todayReducer(down, { type: "load" });
+      const shorter = todayReducer(reloading, { type: "loaded", queue });
+      expect(shorter.selected).toBe(0);
+      const empty = todayReducer(todayReducer(down, { type: "load" }), {
+        type: "loaded",
+        queue: { ...queue, items: [] },
+      });
+      expect(empty.selected).toBe(0);
+    });
+  });
 });
