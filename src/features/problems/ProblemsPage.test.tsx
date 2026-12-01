@@ -49,6 +49,7 @@ function Harness({ dataVersion }: { dataVersion: number }) {
       dataVersion={dataVersion}
       filter={filter}
       onFilterChange={dispatch}
+      onOpenProblem={() => {}}
     />
   );
 }

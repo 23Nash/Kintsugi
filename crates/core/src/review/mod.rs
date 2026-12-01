@@ -67,6 +67,27 @@ pub struct ProblemSummary {
     pub review_step: Option<usize>,
 }
 
+/// One submission on a problem's detail.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmissionRow {
+    pub id: i64,
+    pub verdict: Verdict,
+    pub raw_verdict: Option<String>,
+    pub language: Option<String>,
+    pub submitted_at: String,
+    pub time_ms: Option<i64>,
+    pub memory_bytes: Option<i64>,
+}
+
+/// A problem's summary and every submission on it, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemDetail {
+    pub problem: ProblemSummary,
+    pub submissions: Vec<SubmissionRow>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TodayQueue {
@@ -220,6 +241,63 @@ pub async fn list_problems(pool: &Pool) -> Result<Vec<ProblemSummary>> {
             summary(row, review)
         })
         .collect())
+}
+
+type SubmissionDbRow = (
+    i64,
+    String,
+    Option<String>,
+    Option<String>,
+    String,
+    Option<i64>,
+    Option<i64>,
+);
+
+/// One problem with its status and every submission, newest first.
+/// A missing id is `NotFound`.
+pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
+    let row: ProblemRow = sqlx::query_as(
+        "SELECT p.id, p.judge, p.external_id, p.name, p.url, p.rating,
+                COUNT(s.id), MAX(s.submitted_at)
+         FROM problems p LEFT JOIN submissions s ON s.problem_id = p.id
+         WHERE p.id = ?
+         GROUP BY p.id",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(Error::NotFound)?;
+    let reviews = folds(pool).await?;
+    let problem = summary(row, reviews.get(&id));
+
+    let rows: Vec<SubmissionDbRow> = sqlx::query_as(
+        "SELECT id, verdict, raw_verdict, language, submitted_at, time_ms, memory_bytes
+         FROM submissions WHERE problem_id = ?
+         ORDER BY submitted_at DESC, id DESC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?;
+    let submissions = rows
+        .into_iter()
+        .map(
+            |(id, verdict, raw_verdict, language, submitted_at, time_ms, memory_bytes)| {
+                Ok(SubmissionRow {
+                    id,
+                    verdict: Verdict::from_db(&verdict)?,
+                    raw_verdict,
+                    language,
+                    submitted_at,
+                    time_ms,
+                    memory_bytes,
+                })
+            },
+        )
+        .collect::<Result<Vec<_>>>()?;
+    Ok(ProblemDetail {
+        problem,
+        submissions,
+    })
 }
 
 /// Today's reviews for an owner `utc_offset_secs` east of UTC.

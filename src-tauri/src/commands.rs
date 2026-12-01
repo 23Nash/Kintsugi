@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
-use tracker_core::review::{OwnerAction, ProblemSummary, TodayQueue};
+use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
 use tracker_core::sync::codeforces::{self, Codeforces};
 use tracker_core::sync::http::ReqwestFetcher;
@@ -147,6 +147,11 @@ async fn run_sync(
 #[tauri::command]
 pub async fn list_problems(db: State<'_, DbState>) -> Result<Vec<ProblemSummary>, CommandError> {
     Ok(tracker_core::review::list_problems(db.pool()?).await?)
+}
+
+#[tauri::command]
+pub async fn get_problem(db: State<'_, DbState>, id: i64) -> Result<ProblemDetail, CommandError> {
+    Ok(tracker_core::review::get_problem(db.pool()?, id).await?)
 }
 
 /// `utc_offset_secs` is east of UTC: the frontend sends `-getTimezoneOffset() * 60`.

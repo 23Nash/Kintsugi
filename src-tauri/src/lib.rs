@@ -55,6 +55,7 @@ pub fn run() {
             commands::sync_status,
             commands::start_sync,
             commands::list_problems,
+            commands::get_problem,
             commands::today_queue,
             commands::record_action,
         ])

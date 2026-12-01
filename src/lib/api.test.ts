@@ -71,6 +71,7 @@ describe("command wrappers", () => {
     await api.syncStatus();
     await api.startSync();
     await api.listProblems();
+    await api.getProblem(5);
     await api.todayQueue();
     await api.recordAction(7, "snooze");
 
@@ -85,6 +86,7 @@ describe("command wrappers", () => {
       ["sync_status", undefined],
       ["start_sync", undefined],
       ["list_problems", undefined],
+      ["get_problem", { id: 5 }],
       ["today_queue", { utcOffsetSecs: offset }],
       [
         "record_action",
