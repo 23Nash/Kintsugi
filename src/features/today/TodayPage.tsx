@@ -20,12 +20,28 @@ export type TodayPageProps = {
   dataVersion: number;
 };
 
-const ACTIONS: { action: OwnerAction; label: string; primary?: boolean }[] = [
-  { action: "solved", label: "Solved", primary: true },
-  { action: "failed", label: "Failed" },
-  { action: "skip", label: "Skip" },
-  { action: "snooze", label: "Snooze" },
+const ACTIONS: {
+  action: OwnerAction;
+  label: string;
+  key: string;
+  primary?: boolean;
+}[] = [
+  { action: "solved", label: "Solved", key: "1", primary: true },
+  { action: "failed", label: "Failed", key: "2" },
+  { action: "skip", label: "Skip", key: "3" },
+  { action: "snooze", label: "Snooze", key: "4" },
 ];
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return true;
+  if (target.isContentEditable) return true;
+  const editable = target
+    .closest("[contenteditable]")
+    ?.getAttribute("contenteditable");
+  return editable !== null && editable !== undefined && editable !== "false";
+}
 
 const LADDER_STEPS = 4;
 
@@ -77,11 +93,40 @@ export function TodayPage({ dataVersion }: TodayPageProps) {
   }, [acting]);
 
   const queue = state.queue;
+  const { selected, load } = state;
+  const isActing = state.acting !== null;
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.altKey || event.metaKey) return;
+      if (isTypingTarget(event.target)) return;
+      const items = queue?.items ?? [];
+      const key = event.key.toLowerCase();
+      if (key === "j" || key === "k") {
+        dispatch({ type: "selectMoved", delta: key === "j" ? 1 : -1 });
+        return;
+      }
+      const chosen = ACTIONS.find((a) => a.key === event.key);
+      const problem = items[selected];
+      if (!chosen || !problem || load !== "ready" || isActing) return;
+      dispatch({ type: "actRequested", problem, action: chosen.action });
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [queue, selected, load, isActing]);
   const now = new Date();
 
-  function item(problem: ProblemSummary) {
+  function item(problem: ProblemSummary, index: number) {
+    const isSelected = index === selected;
     return (
-      <li key={problem.id}>
+      <li
+        key={problem.id}
+        aria-current={isSelected ? "true" : undefined}
+        className={
+          isSelected
+            ? "today-page__row today-page__row--selected"
+            : "today-page__row"
+        }
+      >
         <Card className="today-page__item">
           <div className="today-page__title">
             <h2>{problem.name}</h2>
@@ -101,9 +146,11 @@ export function TodayPage({ dataVersion }: TodayPageProps) {
             role="group"
             aria-label={`Review ${problem.name}`}
           >
-            {ACTIONS.map(({ action, label, primary }) => (
+            {ACTIONS.map(({ action, label, key, primary }) => (
               <Button
                 key={action}
+                aria-label={label}
+                aria-keyshortcuts={key}
                 size="sm"
                 variant={primary ? "primary" : "secondary"}
                 disabled={state.acting !== null}
@@ -111,7 +158,7 @@ export function TodayPage({ dataVersion }: TodayPageProps) {
                   dispatch({ type: "actRequested", problem, action })
                 }
               >
-                {label}
+                {label} <kbd className="today-page__key">{key}</kbd>
               </Button>
             ))}
             {problem.url && (
