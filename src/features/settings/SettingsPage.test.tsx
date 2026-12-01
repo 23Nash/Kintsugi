@@ -19,6 +19,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     health: vi.fn(),
     getSettings: vi.fn(),
     setTrackFailuresSince: vi.fn(),
+    setDailyCap: vi.fn(),
   };
 });
 
@@ -128,7 +129,7 @@ describe("SettingsPage", () => {
     expect((reset as HTMLButtonElement).disabled).toBe(true);
 
     fireEvent.change(input, { target: { value: "2026-06-15" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save tracking date" }));
 
     await waitFor(() =>
       expect(api.setTrackFailuresSince).toHaveBeenCalledWith("2026-06-15"),
@@ -174,12 +175,49 @@ describe("SettingsPage", () => {
 
     render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
     const input = await screen.findByLabelText("Track failures since");
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save tracking date" }));
 
     expect(
       await screen.findByText("the date must look like 2026-12-01"),
     ).toBeTruthy();
     expect(input.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows the daily cap and saves a new one", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.setDailyCap).mockResolvedValue({ ...defaults, dailyCap: 7 });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const input = (await screen.findByLabelText(
+      "Daily review cap",
+    )) as HTMLInputElement;
+    expect(input.value).toBe("3");
+
+    fireEvent.change(input, { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save daily cap" }));
+
+    await waitFor(() => expect(api.setDailyCap).toHaveBeenCalledWith(7));
+    await waitFor(() => expect(input.value).toBe("7"));
+  });
+
+  it("shows a rejected daily cap on the field", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.setDailyCap).mockRejectedValue({
+      kind: "validation",
+      message: "the daily cap must be 1 to 20",
+      field: "dailyCap",
+    });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const input = await screen.findByLabelText("Daily review cap");
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save daily cap" }));
+
+    expect(
+      await screen.findByText("the daily cap must be 1 to 20"),
+    ).toBeTruthy();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect((input as HTMLInputElement).value).toBe("25");
   });
 
   it("reloads handles when a sync finishes", async () => {
