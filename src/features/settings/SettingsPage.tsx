@@ -4,6 +4,7 @@ import {
   getSettings,
   listAccounts,
   removeAccount,
+  setDailyCap,
   setTrackFailuresSince,
   toApiError,
 } from "../../lib/api";
@@ -14,6 +15,7 @@ import { Input } from "../../ui/Input/Input";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { HealthCard } from "../health/HealthCard";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
+import { capReducer, initialCapState } from "./capMachine";
 import { initialTrackingState, trackingReducer } from "./trackingMachine";
 import "./SettingsPage.css";
 
@@ -138,6 +140,46 @@ export function SettingsPage({
     };
   }, [savingDate]);
 
+  const [cap, capDispatch] = useReducer(capReducer, initialCapState);
+  useEffect(() => {
+    let cancelled = false;
+    getSettings().then(
+      (settings) => {
+        if (!cancelled) capDispatch({ type: "loaded", settings });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          capDispatch({ type: "loadFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const savingCap = cap.status === "ready" ? cap.saving : null;
+  useEffect(() => {
+    if (savingCap === null) return;
+    let cancelled = false;
+    setDailyCap(savingCap).then(
+      (settings) => {
+        if (!cancelled) capDispatch({ type: "saved", settings });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          capDispatch({ type: "saveFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [savingCap]);
+
+  function submitCap(event: FormEvent) {
+    event.preventDefault();
+    capDispatch({ type: "saveRequested" });
+  }
+
   function submitTracking(event: FormEvent) {
     event.preventDefault();
     trackingDispatch({ type: "saveRequested" });
@@ -231,6 +273,33 @@ export function SettingsPage({
         )}
       </Card>
       <Card title="Reviews">
+        {cap.status === "ready" && (
+          <form className="settings-page__form" onSubmit={submitCap}>
+            <Input
+              type="number"
+              label="Daily review cap"
+              value={cap.draft}
+              onChange={(e) =>
+                capDispatch({ type: "draftChanged", draft: e.target.value })
+              }
+              error={cap.error ? cap.error.message : undefined}
+              help="Reviews shown per day on Today, from 1 to 20."
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={cap.saving !== null}
+              aria-label="Save daily cap"
+            >
+              Save
+            </Button>
+          </form>
+        )}
+        {cap.status === "failed" && (
+          <p role="alert" className="settings-page__error">
+            Could not load the daily cap: {cap.error.message}
+          </p>
+        )}
         {tracking.status === "loading" && (
           <Spinner label="Loading settings…" showLabel />
         )}
@@ -262,6 +331,7 @@ export function SettingsPage({
               type="submit"
               variant="primary"
               disabled={tracking.saving !== null}
+              aria-label="Save tracking date"
             >
               Save
             </Button>
