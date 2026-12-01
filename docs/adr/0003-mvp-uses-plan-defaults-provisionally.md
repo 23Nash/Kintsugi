@@ -29,3 +29,5 @@ Schema questions: only Codeforces and AtCoder are seeded as judges. Manual attem
 
 - Each default above is a constant or a settings column, so changing one is a code edit or an `UPDATE`, not a data migration. Review state is rebuilt from submissions and owner actions after every change.
 - When the owner answers a decision, a new ADR supersedes the matching row here.
+
+- Partly superseded by [ADR 0004](0004-track-failures-from-first-handle.md): failures before the first handle was added are history, not reviews.

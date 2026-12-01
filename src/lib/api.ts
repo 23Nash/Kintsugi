@@ -83,6 +83,10 @@ export type Settings = {
   dailyCap: number;
   struggleThreshold: number;
   sessionGapSecs: number;
+  /** The chosen "track failures since" date (ISO UTC), or null for the default. */
+  trackFailuresSince: string | null;
+  /** The date in force; null while there is no handle, meaning no cutoff. */
+  effectiveTrackFailuresSince: string | null;
 };
 
 export type SyncStatus = {
@@ -149,6 +153,11 @@ export function getSettings(): Promise<Settings> {
 
 export function setDailyCap(cap: number): Promise<Settings> {
   return call<Settings>("set_daily_cap", { cap });
+}
+
+/** Sets the date (`YYYY-MM-DD`), or restores the default with null. */
+export function setTrackFailuresSince(date: string | null): Promise<Settings> {
+  return call<Settings>("set_track_failures_since", { date });
 }
 
 export function syncStatus(): Promise<SyncStatus> {
