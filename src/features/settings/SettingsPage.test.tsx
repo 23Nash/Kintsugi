@@ -17,8 +17,18 @@ vi.mock("../../lib/api", async (importOriginal) => {
     addAccount: vi.fn(),
     removeAccount: vi.fn(),
     health: vi.fn(),
+    getSettings: vi.fn(),
+    setTrackFailuresSince: vi.fn(),
   };
 });
+
+const defaults: api.Settings = {
+  dailyCap: 3,
+  struggleThreshold: 2,
+  sessionGapSecs: 14400,
+  trackFailuresSince: null,
+  effectiveTrackFailuresSince: "2026-11-30T00:00:00.000Z",
+};
 
 const tourist: api.Account = {
   id: 1,
@@ -31,6 +41,7 @@ const tourist: api.Account = {
 
 beforeEach(() => {
   vi.mocked(api.health).mockResolvedValue({ appliedMigrations: 7 });
+  vi.mocked(api.getSettings).mockResolvedValue(defaults);
 });
 
 afterEach(() => {
@@ -98,6 +109,77 @@ describe("SettingsPage", () => {
       expect(screen.queryByRole("list", { name: "Handles" })).toBeNull(),
     );
     expect(api.removeAccount).toHaveBeenCalledWith(1);
+  });
+
+  it("shows the effective tracking date and saves a new one", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.setTrackFailuresSince).mockResolvedValue({
+      ...defaults,
+      trackFailuresSince: "2026-06-15T00:00:00.000Z",
+      effectiveTrackFailuresSince: "2026-06-15T00:00:00.000Z",
+    });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const input = (await screen.findByLabelText(
+      "Track failures since",
+    )) as HTMLInputElement;
+    expect(input.value).toBe("2026-11-30");
+    const reset = screen.getByRole("button", { name: "Reset" });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(input, { target: { value: "2026-06-15" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(api.setTrackFailuresSince).toHaveBeenCalledWith("2026-06-15"),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByRole("button", { name: "Reset" }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(false),
+    );
+  });
+
+  it("resets the tracking date to the default", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...defaults,
+      trackFailuresSince: "2026-06-15T00:00:00.000Z",
+      effectiveTrackFailuresSince: "2026-06-15T00:00:00.000Z",
+    });
+    vi.mocked(api.setTrackFailuresSince).mockResolvedValue(defaults);
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reset" }));
+
+    await waitFor(() =>
+      expect(api.setTrackFailuresSince).toHaveBeenCalledWith(null),
+    );
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText("Track failures since") as HTMLInputElement)
+          .value,
+      ).toBe("2026-11-30"),
+    );
+  });
+
+  it("shows a bad tracking date on the field", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.setTrackFailuresSince).mockRejectedValue({
+      kind: "validation",
+      message: "the date must look like 2026-12-01",
+      field: "trackFailuresSince",
+    });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const input = await screen.findByLabelText("Track failures since");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("the date must look like 2026-12-01"),
+    ).toBeTruthy();
+    expect(input.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("reloads handles when a sync finishes", async () => {
