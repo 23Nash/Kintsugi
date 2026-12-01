@@ -1,4 +1,11 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { AppShell } from "./AppShell";
@@ -77,5 +84,42 @@ describe("AppShell", () => {
 
     expect(await screen.findByText("Starting sync…")).toBeTruthy();
     expect(api.startSync).toHaveBeenCalledOnce();
+  });
+
+  const account = (lastSuccessAt: string | null) => ({
+    id: 1,
+    judge: "codeforces",
+    handle: "tourist",
+    createdAt: "2026-01-01T00:00:00Z",
+    lastSuccessAt,
+    lastError: null,
+  });
+
+  it("syncs once on launch when an account is stale", async () => {
+    vi.mocked(api.startSync).mockResolvedValue({ alreadyRunning: false });
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      account(new Date(Date.now() - 16 * 60_000).toISOString()),
+    ]);
+    render(
+      <StrictMode>
+        <AppShell />
+      </StrictMode>,
+    );
+    expect(await screen.findByText("Starting sync…")).toBeTruthy();
+    await waitFor(() => expect(api.startSync).toHaveBeenCalledOnce());
+  });
+
+  it("does not sync on launch when the data is fresh", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      account(new Date(Date.now() - 60_000).toISOString()),
+    ]);
+    render(
+      <StrictMode>
+        <AppShell />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(api.listAccounts).toHaveBeenCalled());
+    await screen.findByRole("heading", { level: 1 });
+    expect(api.startSync).not.toHaveBeenCalled();
   });
 });
