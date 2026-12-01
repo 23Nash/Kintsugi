@@ -177,13 +177,24 @@ async fn database_with_pending_migration(
     for sql in [
         "CREATE TABLE keepsake (note TEXT NOT NULL)",
         "INSERT INTO keepsake (note) VALUES ('before')",
-        "DROP TABLE activity_log",
-        "DELETE FROM _sqlx_migrations",
     ] {
         sqlx::query(sql).execute(&pool).await?;
     }
     pool.close().await;
+    make_pending_again(&path).await?;
     Ok(path)
+}
+
+/// Version of the newest embedded migration: the name every backup made by
+/// this build ends with.
+fn latest_version() -> std::io::Result<String> {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    std::fs::read_dir(dir)?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter_map(|n| n.split_once('_').map(|(v, _)| v.to_owned()))
+        .max()
+        .ok_or_else(|| std::io::Error::other("no migrations"))
 }
 
 #[tokio::test]
@@ -206,7 +217,7 @@ async fn pending_migration_gets_one_valid_named_backup() {
         stamp.ends_with('Z') && stamp.as_bytes()[8] == b'T',
         "{stamp}"
     );
-    assert_eq!(version, "20261111000000.db");
+    assert_eq!(version, format!("{}.db", latest_version().unwrap()));
     assert_eq!(applied, migration_count());
 
     let options = sqlx::sqlite::SqliteConnectOptions::new()
@@ -257,7 +268,8 @@ async fn only_the_newest_five_backups_are_kept() {
     assert_eq!(names.len(), 5, "{names:?}");
     assert!(names.iter().all(|n| !n.contains("20200101")), "{names:?}");
     assert!(names.iter().all(|n| !n.contains("20200102")), "{names:?}");
-    assert!(names.iter().any(|n| n.ends_with("-pre-20261111000000.db")));
+    let current = format!("-pre-{}.db", latest_version().unwrap());
+    assert!(names.iter().any(|n| n.ends_with(&current)), "{names:?}");
 }
 
 #[tokio::test]
@@ -282,14 +294,31 @@ async fn refused_newer_database_gets_no_backup() {
     assert!(names.is_empty(), "{names:?}");
 }
 
-/// Puts an already-migrated file back into the "migrations pending" state.
+/// Puts an already-migrated file back into the "migrations pending" state:
+/// drops every table the migrations create and forgets they ran. Other tables,
+/// such as a test's `keepsake`, stay.
 async fn make_pending_again(path: &std::path::Path) -> Result<(), sqlx::Error> {
-    let options = sqlx::sqlite::SqliteConnectOptions::new().filename(path);
-    let pool = sqlx::SqlitePool::connect_with(options).await?;
-    for sql in ["DROP TABLE activity_log", "DELETE FROM _sqlx_migrations"] {
-        sqlx::query(sql).execute(&pool).await?;
+    use sqlx::Connection;
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(path)
+        .foreign_keys(false);
+    let mut conn = sqlx::SqliteConnection::connect_with(&options).await?;
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'table' \
+         AND name NOT LIKE 'sqlite_%' AND name NOT IN ('_sqlx_migrations', 'keepsake')",
+    )
+    .fetch_all(&mut conn)
+    .await?;
+    for table in tables {
+        let sql = format!("DROP TABLE \"{table}\"");
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&mut conn)
+            .await?;
     }
-    pool.close().await;
+    sqlx::query("DELETE FROM _sqlx_migrations")
+        .execute(&mut conn)
+        .await?;
+    conn.close().await?;
     Ok(())
 }
 
@@ -321,10 +350,8 @@ async fn repeated_opens_keep_older_backups_and_do_not_fail() {
             "{names:?}"
         );
     }
-    let current = names
-        .iter()
-        .filter(|n| n.ends_with("-pre-20261111000000.db"))
-        .count();
+    let suffix = format!("-pre-{}.db", latest_version().unwrap());
+    let current = names.iter().filter(|n| n.ends_with(&suffix)).count();
     assert_eq!(current, 1, "{names:?}");
 }
 

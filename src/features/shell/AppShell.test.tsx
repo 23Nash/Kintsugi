@@ -1,0 +1,81 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../lib/api";
+import { AppShell } from "./AppShell";
+
+vi.mock("../../lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/api")>();
+  return {
+    ...actual,
+    syncStatus: vi.fn(),
+    startSync: vi.fn(),
+    onSyncStatus: vi.fn(),
+    todayQueue: vi.fn(),
+    listProblems: vi.fn(),
+    listAccounts: vi.fn(),
+    health: vi.fn(),
+  };
+});
+
+beforeEach(() => {
+  vi.mocked(api.onSyncStatus).mockResolvedValue(() => {});
+  vi.mocked(api.syncStatus).mockResolvedValue({
+    seq: 1,
+    running: false,
+    fetched: 0,
+    inserted: 0,
+    lastFinishedAt: null,
+    errors: [],
+  });
+  vi.mocked(api.todayQueue).mockResolvedValue({
+    items: [],
+    more: 0,
+    doneToday: 0,
+    dailyCap: 3,
+  });
+  vi.mocked(api.listProblems).mockResolvedValue([]);
+  vi.mocked(api.listAccounts).mockResolvedValue([]);
+  vi.mocked(api.health).mockResolvedValue({ appliedMigrations: 7 });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+describe("AppShell", () => {
+  it("opens on Today and switches sections from the sidebar", async () => {
+    render(<AppShell />);
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Today",
+    );
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    expect(
+      screen
+        .getByRole("button", { name: "Today" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+
+    fireEvent.click(screen.getByRole("button", { name: "Problems" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Problems",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Settings",
+    );
+    expect(nav.textContent).toContain("Not synced yet");
+  });
+
+  it("starts a sync from the sidebar", async () => {
+    vi.mocked(api.startSync).mockResolvedValue({ alreadyRunning: false });
+    render(<AppShell />);
+    await screen.findByText("Not synced yet");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sync now" }));
+
+    expect(await screen.findByText("Starting sync…")).toBeTruthy();
+    expect(api.startSync).toHaveBeenCalledOnce();
+  });
+});

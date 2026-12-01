@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { HealthPage } from "./features/health/HealthPage";
+import { AppShell } from "./features/shell/AppShell";
 
 // Dev-only design system review at ?design=1. In a production build
 // import.meta.env.DEV is false, so the page and its import are dropped.
@@ -23,22 +23,5 @@ export default function App() {
       </Suspense>
     );
   }
-  return (
-    <>
-      <HealthPage />
-      {import.meta.env.DEV && (
-        <a
-          href="?design=1"
-          style={{
-            position: "fixed",
-            right: "var(--space-4)",
-            bottom: "var(--space-4)",
-            font: "var(--type-small)",
-          }}
-        >
-          Design system (dev)
-        </a>
-      )}
-    </>
-  );
+  return <AppShell />;
 }

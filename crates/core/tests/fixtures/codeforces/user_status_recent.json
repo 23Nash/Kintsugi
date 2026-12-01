@@ -1,0 +1,114 @@
+{
+  "status": "OK",
+  "result": [
+    {
+      "id": 397765878,
+      "contestId": 2279,
+      "creationTimeSeconds": 1794066910,
+      "relativeTimeSeconds": 4810,
+      "problem": {
+        "contestId": 2279,
+        "index": "E",
+        "name": "Save Me!",
+        "type": "PROGRAMMING",
+        "points": 2250.0,
+        "tags": [
+          "brute force",
+          "dfs and similar",
+          "matrices",
+          "meet-in-the-middle"
+        ]
+      },
+      "author": {
+        "contestId": 2279,
+        "participantId": 250064794,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "room": 18,
+        "startTimeSeconds": 1794062100
+      },
+      "programmingLanguage": "C++23 (GCC 14-64, msys2)",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 65,
+      "timeConsumedMillis": 1765,
+      "memoryConsumedBytes": 102400
+    },
+    {
+      "id": 397764659,
+      "contestId": 2279,
+      "creationTimeSeconds": 1794066634,
+      "relativeTimeSeconds": 4534,
+      "problem": {
+        "contestId": 2279,
+        "index": "E",
+        "name": "Save Me!",
+        "type": "PROGRAMMING",
+        "points": 2250.0,
+        "tags": [
+          "brute force",
+          "dfs and similar",
+          "matrices",
+          "meet-in-the-middle"
+        ]
+      },
+      "author": {
+        "contestId": 2279,
+        "participantId": 250064794,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "room": 18,
+        "startTimeSeconds": 1794062100
+      },
+      "programmingLanguage": "C++23 (GCC 14-64, msys2)",
+      "verdict": "WRONG_ANSWER",
+      "testset": "PRETESTS",
+      "passedTestCount": 24,
+      "timeConsumedMillis": 46,
+      "memoryConsumedBytes": 102400
+    },
+    {
+      "id": 397755588,
+      "contestId": 2279,
+      "creationTimeSeconds": 1794064795,
+      "relativeTimeSeconds": 2695,
+      "problem": {
+        "contestId": 2279,
+        "index": "D",
+        "name": "Meta Graph",
+        "type": "PROGRAMMING",
+        "points": 1750.0,
+        "tags": ["constructive algorithms", "dp", "graphs", "shortest paths"]
+      },
+      "author": {
+        "contestId": 2279,
+        "participantId": 250064794,
+        "members": [
+          {
+            "handle": "tourist"
+          }
+        ],
+        "participantType": "CONTESTANT",
+        "ghost": false,
+        "room": 18,
+        "startTimeSeconds": 1794062100
+      },
+      "programmingLanguage": "C++23 (GCC 14-64, msys2)",
+      "verdict": "OK",
+      "testset": "TESTS",
+      "passedTestCount": 39,
+      "timeConsumedMillis": 1359,
+      "memoryConsumedBytes": 68915200
+    }
+  ]
+}

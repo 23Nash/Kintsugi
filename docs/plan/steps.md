@@ -90,6 +90,13 @@ Each numbered item below is one small PR that passes the done gate by itself.
 - the content security policy blocks an external load in a real Windows window;
 - CI runs once per PR.
 
+## MVP: a usable app before the open decisions
+
+The owner chose to build a usable app first, using each open decision's default provisionally ([ADR 0003](../adr/0003-mvp-uses-plan-defaults-provisionally.md)). It covers the core of M1 to M3 plus the first screens of M4b.
+
+- **MVP:** Codeforces sync, Problems and Today. PR [#26](https://github.com/23Nash/Kintsugi/pull/26).
+- **MVP2 Daily use:** **Spec:** [#27](https://github.com/23Nash/Kintsugi/issues/27). History cutoff, daily cap, sync on launch, Today shortcuts, Problems filters and problem detail. Starts once #26 merges.
+
 ## M1: Database tables and core functions
 
 **Goal:** the tables and Rust functions every feature builds on.

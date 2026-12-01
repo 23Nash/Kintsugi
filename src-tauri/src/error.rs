@@ -48,6 +48,9 @@ impl From<tracker_core::Error> for CommandError {
             Error::NotFound => (ErrorKind::NotFound, None),
             Error::Validation { field, .. } => (ErrorKind::Validation, field),
             Error::Serialization(_) | Error::Io(_) => (ErrorKind::Internal, None),
+            Error::Network(_) => (ErrorKind::Network, None),
+            Error::RateLimited => (ErrorKind::RateLimited, None),
+            Error::Upstream(_) => (ErrorKind::Upstream, None),
         };
         Self {
             kind,
@@ -129,6 +132,9 @@ mod tests {
         assert_eq!(json(Error::Serialization(ser))["kind"], "internal");
         let io = std::io::Error::other("disk full");
         assert_eq!(json(Error::Io(io))["kind"], "internal");
+        assert_eq!(json(Error::Network("offline".into()))["kind"], "network");
+        assert_eq!(json(Error::RateLimited)["kind"], "rateLimited");
+        assert_eq!(json(Error::Upstream("bad".into()))["kind"], "upstream");
     }
 
     #[test]

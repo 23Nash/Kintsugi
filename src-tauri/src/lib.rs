@@ -5,13 +5,16 @@ mod commands;
 // Public so the kinds reserved for later milestones are not dead code.
 pub mod error;
 mod state;
+mod sync;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tauri::Manager;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
-use crate::state::DbState;
+use crate::state::{DbState, Judges};
+use crate::sync::SyncSlot;
 
 const DB_FILE_NAME: &str = "kintsugi.db";
 const DEV_DB_FILE_NAME: &str = "kintsugi-dev.db";
@@ -37,9 +40,23 @@ pub fn run() {
         .setup(|app| {
             let db = tauri::async_runtime::block_on(open_database(app.handle()));
             app.manage(db);
+            app.manage(Judges::new());
+            app.manage(Arc::new(SyncSlot::default()));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::health])
+        .invoke_handler(tauri::generate_handler![
+            commands::health,
+            commands::list_accounts,
+            commands::add_account,
+            commands::remove_account,
+            commands::get_settings,
+            commands::set_daily_cap,
+            commands::sync_status,
+            commands::start_sync,
+            commands::list_problems,
+            commands::today_queue,
+            commands::record_action,
+        ])
         .run(tauri::generate_context!());
 
     if let Err(error) = result {

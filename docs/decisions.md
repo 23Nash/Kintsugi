@@ -64,6 +64,8 @@ Record every choice the handoff left open, every departure from it, and every ne
 
 - `activity_log.kind` and `payload` are `NOT NULL`; the handoff left nullability open.
 - `created_at` defaults to `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`: ISO 8601 UTC with milliseconds and a `Z`, which JavaScript `Date` parses. SQLite's `CURRENT_TIMESTAMP` has no zone marker.
+- MVP: review state has no table. Every read folds all submissions and `owner_actions` in Rust, which is milliseconds for a few thousand rows and can never go stale. The plan's `review_state` cache waits until that is measurably slow.
+- MVP: no tags, topics or manual attempts yet. Codeforces tags are parsed but not stored; a later sync refreshes problems in place.
 
 ## Tauri permissions
 
@@ -102,6 +104,9 @@ Record every choice the handoff left open, every departure from it, and every ne
 | `stylelint` (18.0.0, exact)                            | Fail `pnpm lint` on raw colors outside `src/ui/tokens.css`. Owner-approved 2026-11-26. 18.0.0, not 18.1.0: 18.1.0 was 6 days old |
 | `tauri-plugin-log` (2.10.2, Rust only)                 | Log file in the app log dir plus stdout, with rotation. 2.x to match Tauri 2; 3.0 is alpha. No JS package, no capability         |
 | `log` (src-tauri)                                      | Direct dependency so the shell logs through the same facade the plugin installs                                                  |
+| `reqwest` 0.13.5 (core)                                | HTTP client for judge sync. `default-features = false` with `rustls-no-provider`, `gzip`, `http2`, `query`, `system-proxy`       |
+| `rustls` 0.23.46 (core, `ring` only)                   | TLS provider for reqwest. `ring`, Tauri's own choice, instead of aws-lc, which needs more toolchain on Windows (plan decision 9) |
+| `tokio` (core, `time` and `sync`)                      | Rate-limit sleeps and the limiter lock. Already in the tree through sqlx; tests add `test-util` for paused time                  |
 
 - Removed `panic = "abort"` from the release profile (plan decision 4): a panic in a background task unwinds instead of killing the app, and the panic hook can log it.
 

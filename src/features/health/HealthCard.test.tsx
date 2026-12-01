@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
-import { HealthPage } from "./HealthPage";
+import { HealthCard } from "./HealthCard";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
@@ -15,11 +15,11 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-describe("HealthPage", () => {
+describe("HealthCard", () => {
   it("shows the number of applied migrations", async () => {
     health.mockResolvedValue({ appliedMigrations: 1 });
 
-    render(<HealthPage />);
+    render(<HealthCard />);
 
     expect((await screen.findByRole("status")).textContent).toBe(
       "Database healthy: 1 applied migration",
@@ -29,7 +29,7 @@ describe("HealthPage", () => {
   it("disables Check again while loading and enables it after", async () => {
     health.mockResolvedValue({ appliedMigrations: 2 });
 
-    render(<HealthPage />);
+    render(<HealthCard />);
 
     const button = screen.getByRole("button", { name: "Check again" });
     expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -44,7 +44,7 @@ describe("HealthPage", () => {
       message: "cannot open kintsugi.db",
     });
 
-    render(<HealthPage />);
+    render(<HealthCard />);
 
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Database error: cannot open kintsugi.db",
