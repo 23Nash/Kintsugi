@@ -31,8 +31,8 @@ Talk to subagents in **context pointers**: issue numbers, branch names, paths. N
    A ticket is **held** while another ticket that shares a file with it (explorer notes, `### Shared`) is being built or waiting to merge. A merge or a stop releases it.
 
 5. **Handle each report** as it arrives:
-   - `status: done`, `gate: pass` → run `bash scripts/check-attribution.sh spec/<slug> ticket/<n>-<slug>`. A failure counts as a gate failure. On a pass, start a `merger` (foreground, one at a time) with the ticket branch and `spec/<slug>`.
-     - `merged <sha>` → **confirm** it first: `git merge-base --is-ancestor` must pass for both `<sha>` and the ticket branch against `spec/<slug>`. Then comment `Merged into spec/<slug> at <sha>` on the ticket, close it, run `git worktree remove` on the implementer's and the merger's worktrees (each `target/` is about 6 GB), and delete the branch with `git update-ref -d refs/heads/ticket/<n>-<slug>`.
+   - `status: done`, `gate: pass` → run `bash scripts/check-attribution.sh spec/<slug> ticket/<n>-<slug>`. A failure counts as a gate failure. On a pass, start a `merger` with the ticket branch and `spec/<slug>`. Run mergers one at a time, in the background: a finished ticket waits until the running merger reports.
+     - `merged <sha>` → **confirm** it first: `git merge-base --is-ancestor` must pass for both `<sha>` and the ticket branch against `spec/<slug>`. Then comment `Merged into spec/<slug> at <sha>` on the ticket, close it, run `git worktree remove` on the implementer's and the merger's worktrees (each `target/` is about 6 GB), and delete the branches: `git update-ref -d refs/heads/ticket/<n>-<slug>`, then `git branch -D` on each worktree's own branch (the `worktreeBranch` in its completion notice, `worktree-agent-<id>`).
      - `conflict` → start a fresh implementer on the same ticket, told to check out the existing `ticket/<n>-<slug>`, merge the `spec/<slug>` tip into it, resolve, and pass the gate.
      - `gate-fail` → treat as an implementer gate failure.
      - Anything else, including a `merged` that fails to confirm → a failed merger run. Remove its worktree and start a fresh merger. A second failed run is a **stop**.
@@ -44,7 +44,7 @@ Talk to subagents in **context pointers**: issue numbers, branch names, paths. N
 6. **Finish a spec** once all its tickets are closed:
    1. `bash scripts/check-attribution.sh origin/main spec/<slug>`, and once it has passed, `git push origin spec/<slug>`. A failure is a **stop** for the spec.
    2. Call the Skill tool with `code-review` on `spec/<slug>` since its merge-base with `origin/main`. Post the findings as one `## Review findings` comment on the spec. If there are any, start one implementer pointed at that comment instead of a ticket, then a merger. Findings still open after that round are a **stop** for the spec.
-   3. Run the done gate on `spec/<slug>` in a fresh worktree.
+   3. Run the done gate on `spec/<slug>` in a fresh worktree. It is the one gate no subagent self-reports, and it covers mergers that skipped theirs.
    4. **App run.** Skip when there is no display (cloud session), and when the spec adds a migration but the dev app still opens the real database (plan M0 step 3 not landed). Otherwise run `pnpm dev:log` in that worktree, wait as `AGENTS.md` describes, and check the spec's behaviour in the window.
    5. If `spec/<slug>` is ahead of `origin/spec/<slug>` (review fixes), repeat step 6.1, so the PR holds every commit the gate passed on. Call the Skill tool with `pr` for the body. Open a draft PR from `spec/<slug>` to `main` that closes the spec issue and lists its tickets. When the app run was skipped, add `Not run in the app: <reason>. Check locally before merging.`
    6. Remove `orchestrating` from the spec.
