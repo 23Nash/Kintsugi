@@ -11,7 +11,12 @@ const detail = {
   submissions: [],
 } as unknown as ProblemDetail;
 
-const ready: DetailState = { status: "ready", detail, acting: null };
+const ready: DetailState = {
+  status: "ready",
+  detail,
+  acting: null,
+  actionError: null,
+};
 
 describe("detailReducer", () => {
   it("loads into ready", () => {
@@ -49,17 +54,17 @@ describe("detailReducer", () => {
     });
   });
 
-  it("fails when the action fails", () => {
+  it("keeps the detail and records the error when the action fails", () => {
     const acting = detailReducer(ready, {
       type: "actRequested",
       action: "skip",
     });
+    const error = { kind: "database" as const, message: "x" };
+    const failed = detailReducer(acting, { type: "actFailed", error });
+    expect(failed).toEqual({ ...ready, actionError: error });
     expect(
-      detailReducer(acting, {
-        type: "actFailed",
-        error: { kind: "database", message: "x" },
-      }).status,
-    ).toBe("failed");
+      detailReducer(failed, { type: "actRequested", action: "skip" }),
+    ).toMatchObject({ acting: "skip", actionError: null });
   });
 
   it("ignores an action while not ready", () => {
