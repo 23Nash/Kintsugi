@@ -12,7 +12,8 @@ import { Card } from "../../ui/Card/Card";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { StatusBadge } from "../problems/StatusBadge";
-import { initialTodayState, todayReducer } from "./todayMachine";
+import { LADDER_STEPS } from "../../lib/review";
+import { initialTodayState, keyToEvent, todayReducer } from "./todayMachine";
 import "./TodayPage.css";
 
 export type TodayPageProps = {
@@ -42,8 +43,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
     ?.getAttribute("contenteditable");
   return editable !== null && editable !== undefined && editable !== "false";
 }
-
-const LADDER_STEPS = 4;
 
 function copy(text: string) {
   // Best effort: the clipboard can be unavailable, and nothing depends on it.
@@ -92,27 +91,21 @@ export function TodayPage({ dataVersion }: TodayPageProps) {
     };
   }, [acting]);
 
-  const queue = state.queue;
-  const { selected, load } = state;
-  const isActing = state.acting !== null;
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
-      if (isTypingTarget(event.target)) return;
-      const items = queue?.items ?? [];
-      const key = event.key.toLowerCase();
-      if (key === "j" || key === "k") {
-        dispatch({ type: "selectMoved", delta: key === "j" ? 1 : -1 });
+      if (event.defaultPrevented || isTypingTarget(event.target)) return;
+      if (
+        event.target instanceof Element &&
+        event.target.closest("[role=dialog]")
+      )
         return;
-      }
-      const chosen = ACTIONS.find((a) => a.key === event.key);
-      const problem = items[selected];
-      if (!chosen || !problem || load !== "ready" || isActing) return;
-      dispatch({ type: "actRequested", problem, action: chosen.action });
+      const mapped = keyToEvent(event);
+      if (mapped) dispatch(mapped);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [queue, selected, load, isActing]);
+  }, []);
+  const { queue, selected } = state;
   const now = new Date();
 
   function item(problem: ProblemSummary, index: number) {

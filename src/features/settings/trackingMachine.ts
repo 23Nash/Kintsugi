@@ -31,6 +31,11 @@ export function draftFor(settings: Settings): string {
   return settings.effectiveTrackFailuresSince?.slice(0, 10) ?? "";
 }
 
+/** True when the field differs from what is in force, so Save has work to do. */
+export function isDirty(state: TrackingReady): boolean {
+  return state.draft.trim() !== draftFor(state.settings);
+}
+
 function ready(settings: Settings): TrackingReady {
   return {
     status: "ready",
@@ -60,7 +65,8 @@ export function trackingReducer(
     case "draftChanged":
       return { ...state, draft: event.draft, error: null };
     case "saveRequested":
-      if (state.saving) return state;
+      // An untouched field must not pin the default date as an explicit one.
+      if (state.saving || !isDirty(state)) return state;
       return {
         ...state,
         saving: { date: state.draft.trim() || null },

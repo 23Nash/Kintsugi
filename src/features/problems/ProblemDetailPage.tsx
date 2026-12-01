@@ -5,6 +5,7 @@ import {
   toApiError,
   type SubmissionRow,
 } from "../../lib/api";
+import { LADDER_STEPS } from "../../lib/review";
 import { dueLabel } from "../../lib/time";
 import { Badge } from "../../ui/Badge/Badge";
 import { Button } from "../../ui/Button/Button";
@@ -22,8 +23,6 @@ export type ProblemDetailPageProps = {
   dataVersion: number;
   onBack: () => void;
 };
-
-const LADDER_STEPS = 4;
 
 const columns: Column<SubmissionRow>[] = [
   {
@@ -49,7 +48,28 @@ const columns: Column<SubmissionRow>[] = [
     width: "12rem",
     cell: (s) => s.language ?? "—",
   },
+  {
+    key: "runTime",
+    header: "Time",
+    numeric: true,
+    mono: true,
+    width: "6rem",
+    cell: (s) => (s.timeMs === null ? "—" : `${s.timeMs} ms`),
+  },
+  {
+    key: "memory",
+    header: "Memory",
+    numeric: true,
+    mono: true,
+    width: "6rem",
+    cell: (s) => (s.memoryBytes === null ? "—" : formatMemory(s.memoryBytes)),
+  },
 ];
+
+function formatMemory(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function ProblemDetailPage({
   problemId,
@@ -97,6 +117,8 @@ export function ProblemDetailPage({
     };
   }, [acting, problemId]);
 
+  const problem = state.status === "ready" ? state.detail.problem : null;
+  const submissions = state.status === "ready" ? state.detail.submissions : [];
   const now = new Date();
 
   return (
@@ -119,35 +141,35 @@ export function ProblemDetailPage({
           Could not load problem: {state.error.message}
         </p>
       )}
-      {state.status === "ready" && (
+      {state.status === "ready" && problem && (
         <>
           <header className="problem-detail__header">
-            <h1>{state.detail.problem.name}</h1>
-            <span className="problem-detail__id">
-              {state.detail.problem.externalId}
-            </span>
-            {state.detail.problem.rating !== null && (
-              <span className="problem-detail__rating">
-                {state.detail.problem.rating}
-              </span>
+            <h1>{problem.name}</h1>
+            <span className="problem-detail__id">{problem.externalId}</span>
+            {problem.rating !== null && (
+              <span className="problem-detail__rating">{problem.rating}</span>
             )}
-            <StatusBadge status={state.detail.problem.status} />
-            {state.detail.problem.everRepaired &&
-              state.detail.problem.status !== "repaired" && (
-                <Badge tone="gold" icon="seam">
-                  Repaired before
-                </Badge>
-              )}
+            <StatusBadge status={problem.status} />
+            {problem.everRepaired && problem.status !== "repaired" && (
+              <Badge tone="gold" icon="seam">
+                Repaired before
+              </Badge>
+            )}
           </header>
           <p className="problem-detail__meta">
-            {state.detail.problem.dueAt
-              ? `Next review: ${dueLabel(state.detail.problem.dueAt, now)}`
+            {problem.dueAt
+              ? `Next review: ${dueLabel(problem.dueAt, now)}`
               : "No review scheduled"}
-            {state.detail.problem.reviewStep !== null &&
-              ` · Review ${state.detail.problem.reviewStep} of ${LADDER_STEPS}`}
+            {problem.reviewStep !== null &&
+              ` · Review ${problem.reviewStep} of ${LADDER_STEPS}`}
           </p>
+          {state.actionError && (
+            <p role="alert" className="problem-detail__error">
+              {state.actionError.message}
+            </p>
+          )}
           <div className="problem-detail__actions">
-            {state.detail.problem.status === "retired" ? (
+            {problem.status === "retired" ? (
               <Button
                 disabled={state.acting !== null}
                 onClick={() =>
@@ -167,7 +189,7 @@ export function ProblemDetailPage({
               </Button>
             )}
           </div>
-          {state.detail.submissions.length === 0 ? (
+          {submissions.length === 0 ? (
             <EmptyState title="No submissions">
               Nothing has been submitted for this problem.
             </EmptyState>
@@ -175,7 +197,7 @@ export function ProblemDetailPage({
             <Table
               caption="Submissions"
               columns={columns}
-              rows={state.detail.submissions}
+              rows={submissions}
               rowKey={(s) => String(s.id)}
               zebra
             />

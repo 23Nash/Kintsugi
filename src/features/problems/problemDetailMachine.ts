@@ -3,7 +3,13 @@ import type { ApiError, OwnerAction, ProblemDetail } from "../../lib/api";
 
 export type DetailState =
   | { status: "loading" }
-  | { status: "ready"; detail: ProblemDetail; acting: OwnerAction | null }
+  | {
+      status: "ready";
+      detail: ProblemDetail;
+      acting: OwnerAction | null;
+      /** The last Skip or Unskip failure, shown beside the detail. */
+      actionError: ApiError | null;
+    }
   | { status: "notFound" }
   | { status: "failed"; error: ApiError };
 
@@ -26,7 +32,12 @@ export function detailReducer(
       return { status: "loading" };
     case "loaded":
       return state.status === "loading"
-        ? { status: "ready", detail: event.detail, acting: null }
+        ? {
+            status: "ready",
+            detail: event.detail,
+            acting: null,
+            actionError: null,
+          }
         : state;
     case "loadFailed":
       if (state.status !== "loading") return state;
@@ -35,7 +46,7 @@ export function detailReducer(
         : { status: "failed", error: event.error };
     case "actRequested":
       return state.status === "ready" && state.acting === null
-        ? { ...state, acting: event.action }
+        ? { ...state, acting: event.action, actionError: null }
         : state;
     case "acted":
       // Refresh the detail so the status reflects the action.
@@ -44,7 +55,7 @@ export function detailReducer(
         : state;
     case "actFailed":
       return state.status === "ready" && state.acting !== null
-        ? { status: "failed", error: event.error }
+        ? { ...state, acting: null, actionError: event.error }
         : state;
   }
 }

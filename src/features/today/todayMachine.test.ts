@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProblemSummary, TodayQueue } from "../../lib/api";
-import { initialTodayState, todayReducer } from "./todayMachine";
+import { initialTodayState, keyToEvent, todayReducer } from "./todayMachine";
 
 const problem: ProblemSummary = {
   id: 9,
@@ -108,5 +108,70 @@ describe("todayReducer", () => {
       });
       expect(empty.selected).toBe(0);
     });
+  });
+});
+
+const press = (key: string, mods: Partial<Record<string, boolean>> = {}) =>
+  keyToEvent({
+    key,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...mods,
+  });
+
+describe("keyToEvent", () => {
+  it("maps J and K to selection moves", () => {
+    expect(press("j")).toEqual({ type: "selectMoved", delta: 1 });
+    expect(press("k")).toEqual({ type: "selectMoved", delta: -1 });
+  });
+
+  it("maps 1 to 4 to actions on the selected item", () => {
+    expect(press("1")).toEqual({ type: "actOnSelected", action: "solved" });
+    expect(press("2")).toEqual({ type: "actOnSelected", action: "failed" });
+    expect(press("3")).toEqual({ type: "actOnSelected", action: "skip" });
+    expect(press("4")).toEqual({ type: "actOnSelected", action: "snooze" });
+  });
+
+  it("ignores other keys and any modifier, Shift included", () => {
+    expect(press("5")).toBeNull();
+    for (const mod of ["ctrlKey", "altKey", "metaKey", "shiftKey"]) {
+      expect(press("1", { [mod]: true })).toBeNull();
+      expect(press("j", { [mod]: true })).toBeNull();
+    }
+  });
+});
+
+describe("actOnSelected", () => {
+  const two = {
+    ...queue,
+    items: [problem, { ...problem, id: 10, name: "Second" }],
+  };
+  const loaded = todayReducer(initialTodayState, {
+    type: "loaded",
+    queue: two,
+  });
+
+  it("acts on the item selected at the time of the key", () => {
+    let state = todayReducer(loaded, { type: "selectMoved", delta: 1 });
+    state = todayReducer(state, { type: "actOnSelected", action: "failed" });
+    expect(state.acting).toEqual({ problem: two.items[1], action: "failed" });
+  });
+
+  it("ignores keys while acting or without items", () => {
+    const acting = todayReducer(loaded, {
+      type: "actOnSelected",
+      action: "solved",
+    });
+    expect(
+      todayReducer(acting, { type: "actOnSelected", action: "skip" }),
+    ).toBe(acting);
+    expect(
+      todayReducer(initialTodayState, {
+        type: "actOnSelected",
+        action: "solved",
+      }),
+    ).toBe(initialTodayState);
   });
 });

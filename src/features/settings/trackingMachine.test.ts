@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { Settings } from "../../lib/api";
 import {
   initialTrackingState,
+  isDirty,
   trackingReducer,
+  type TrackingReady,
   type TrackingState,
 } from "./trackingMachine";
 
@@ -42,6 +44,17 @@ describe("trackingReducer", () => {
     state = trackingReducer(ready(), { type: "draftChanged", draft: " " });
     state = trackingReducer(state, { type: "saveRequested" });
     expect(state).toMatchObject({ saving: { date: null } });
+  });
+
+  it("does not save an untouched field, so the default is not pinned", () => {
+    const state = ready();
+    expect(trackingReducer(state, { type: "saveRequested" })).toBe(state);
+    expect(isDirty(state as TrackingReady)).toBe(false);
+    const edited = trackingReducer(state, {
+      type: "draftChanged",
+      draft: "2026-06-15",
+    });
+    expect(isDirty(edited as TrackingReady)).toBe(true);
   });
 
   it("resets to the default", () => {

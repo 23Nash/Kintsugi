@@ -127,6 +127,13 @@ describe("SettingsPage", () => {
     expect(input.value).toBe("2026-11-30");
     const reset = screen.getByRole("button", { name: "Reset" });
     expect((reset as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Save tracking date",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
 
     fireEvent.change(input, { target: { value: "2026-06-15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save tracking date" }));
@@ -175,6 +182,7 @@ describe("SettingsPage", () => {
 
     render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
     const input = await screen.findByLabelText("Track failures since");
+    fireEvent.change(input, { target: { value: "2026-06-15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save tracking date" }));
 
     expect(
@@ -218,6 +226,23 @@ describe("SettingsPage", () => {
     ).toBeTruthy();
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect((input as HTMLInputElement).value).toBe("25");
+  });
+
+  it("shows a non-validation cap save error at page level", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([tourist]);
+    vi.mocked(api.setDailyCap).mockRejectedValue({
+      kind: "database",
+      message: "disk is full",
+    });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const input = await screen.findByLabelText("Daily review cap");
+    fireEvent.change(input, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save daily cap" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("disk is full");
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
   });
 
   it("reloads handles when a sync finishes", async () => {
