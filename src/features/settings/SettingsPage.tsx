@@ -1,8 +1,10 @@
-import { useEffect, useReducer, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, type FormEvent } from "react";
 import {
   addAccount,
+  getSettings,
   listAccounts,
   removeAccount,
+  setTrackFailuresSince,
   toApiError,
 } from "../../lib/api";
 import { ago } from "../../lib/time";
@@ -12,6 +14,7 @@ import { Input } from "../../ui/Input/Input";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { HealthCard } from "../health/HealthCard";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
+import { initialTrackingState, trackingReducer } from "./trackingMachine";
 import "./SettingsPage.css";
 
 export type SettingsPageProps = {
@@ -85,6 +88,60 @@ export function SettingsPage({
       cancelled = true;
     };
   }, [removingId]);
+
+  const [tracking, trackingDispatch] = useReducer(
+    trackingReducer,
+    initialTrackingState,
+  );
+  // The default date follows the first handle, so reload when handles change.
+  const accountCount = state.status === "ready" ? state.accounts.length : -1;
+  const seenCount = useRef(-1);
+  useEffect(() => {
+    const before = seenCount.current;
+    seenCount.current = accountCount;
+    if (before >= 0 && accountCount !== before)
+      trackingDispatch({ type: "reload" });
+  }, [accountCount]);
+
+  useEffect(() => {
+    if (tracking.status !== "loading") return;
+    let cancelled = false;
+    getSettings().then(
+      (settings) => {
+        if (!cancelled) trackingDispatch({ type: "loaded", settings });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          trackingDispatch({ type: "loadFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [tracking.status]);
+
+  const savingDate = tracking.status === "ready" ? tracking.saving : null;
+  useEffect(() => {
+    if (savingDate === null) return;
+    let cancelled = false;
+    setTrackFailuresSince(savingDate.date).then(
+      (settings) => {
+        if (!cancelled) trackingDispatch({ type: "saved", settings });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          trackingDispatch({ type: "saveFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [savingDate]);
+
+  function submitTracking(event: FormEvent) {
+    event.preventDefault();
+    trackingDispatch({ type: "saveRequested" });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -171,6 +228,55 @@ export function SettingsPage({
               </p>
             )}
           </div>
+        )}
+      </Card>
+      <Card title="Reviews">
+        {tracking.status === "loading" && (
+          <Spinner label="Loading settings…" showLabel />
+        )}
+        {tracking.status === "failed" && (
+          <p role="alert" className="settings-page__error">
+            Could not load settings: {tracking.error.message}
+          </p>
+        )}
+        {tracking.status === "ready" && (
+          <form className="settings-page__form" onSubmit={submitTracking}>
+            <Input
+              type="date"
+              label="Track failures since"
+              value={tracking.draft}
+              onChange={(e) =>
+                trackingDispatch({
+                  type: "draftChanged",
+                  draft: e.target.value,
+                })
+              }
+              error={tracking.error ? tracking.error.message : undefined}
+              help={
+                tracking.settings.trackFailuresSince === null
+                  ? "Default: the day you added your first handle. Older failures stay in Problems but are not reviewed."
+                  : "Older failures stay in Problems but are not reviewed."
+              }
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={tracking.saving !== null}
+            >
+              Save
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={
+                tracking.saving !== null ||
+                tracking.settings.trackFailuresSince === null
+              }
+              onClick={() => trackingDispatch({ type: "resetRequested" })}
+            >
+              Reset
+            </Button>
+          </form>
         )}
       </Card>
       <section

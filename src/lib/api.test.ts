@@ -66,6 +66,8 @@ describe("command wrappers", () => {
     await api.removeAccount(3);
     await api.getSettings();
     await api.setDailyCap(4);
+    await api.setTrackFailuresSince("2026-12-01");
+    await api.setTrackFailuresSince(null);
     await api.syncStatus();
     await api.startSync();
     await api.listProblems();
@@ -78,6 +80,8 @@ describe("command wrappers", () => {
       ["remove_account", { id: 3 }],
       ["get_settings", undefined],
       ["set_daily_cap", { cap: 4 }],
+      ["set_track_failures_since", { date: "2026-12-01" }],
+      ["set_track_failures_since", { date: null }],
       ["sync_status", undefined],
       ["start_sync", undefined],
       ["list_problems", undefined],
