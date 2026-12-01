@@ -162,15 +162,25 @@ describe("TodayPage", () => {
       );
     });
 
-    it("ignores keys from fields and with modifiers", async () => {
+    it("ignores keys from fields, dialogs, handled events and Shift", async () => {
       await ready();
       const input = document.createElement("input");
-      document.body.appendChild(input);
+      const dialog = document.createElement("div");
+      dialog.setAttribute("role", "dialog");
+      const inside = document.createElement("button");
+      dialog.appendChild(inside);
+      document.body.append(input, dialog);
       fireEvent.keyDown(input, { key: "1" });
-      fireEvent.keyDown(window, { key: "1", ctrlKey: true });
-      fireEvent.keyDown(window, { key: "1", metaKey: true });
-      fireEvent.keyDown(window, { key: "1", altKey: true });
+      fireEvent.keyDown(inside, { key: "1" });
+      fireEvent.keyDown(window, { key: "1", shiftKey: true });
+      const handled = new KeyboardEvent("keydown", {
+        key: "1",
+        cancelable: true,
+      });
+      handled.preventDefault();
+      window.dispatchEvent(handled);
       input.remove();
+      dialog.remove();
       expect(api.recordAction).not.toHaveBeenCalled();
     });
 

@@ -26,6 +26,7 @@ export type TodayEvent =
   | { type: "loadFailed"; error: ApiError }
   | { type: "actRequested"; problem: ProblemSummary; action: OwnerAction }
   | { type: "selectMoved"; delta: 1 | -1 }
+  | { type: "actOnSelected"; action: OwnerAction }
   | { type: "acted" }
   | { type: "actFailed"; error: ApiError };
 
@@ -37,6 +38,32 @@ export const initialTodayState: TodayState = {
   notice: null,
   selected: 0,
 };
+
+const KEY_ACTIONS: Record<string, OwnerAction> = {
+  "1": "solved",
+  "2": "failed",
+  "3": "skip",
+  "4": "snooze",
+};
+
+export type KeyInput = {
+  key: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+
+/** Maps a key press to a Today event, or null when the key means nothing here. */
+export function keyToEvent(input: KeyInput): TodayEvent | null {
+  if (input.ctrlKey || input.altKey || input.metaKey || input.shiftKey)
+    return null;
+  const key = input.key.toLowerCase();
+  if (key === "j") return { type: "selectMoved", delta: 1 };
+  if (key === "k") return { type: "selectMoved", delta: -1 };
+  const action = KEY_ACTIONS[input.key];
+  return action ? { type: "actOnSelected", action } : null;
+}
 
 export function noticeFor({ problem, action }: Acting): string {
   switch (action) {
@@ -81,6 +108,15 @@ export function todayReducer(state: TodayState, event: TodayEvent): TodayState {
         state.queue?.items.length ?? 0,
       );
       return next === state.selected ? state : { ...state, selected: next };
+    }
+    case "actOnSelected": {
+      const problem = state.queue?.items[state.selected];
+      if (!problem) return state;
+      return todayReducer(state, {
+        type: "actRequested",
+        problem,
+        action: event.action,
+      });
     }
     case "actRequested":
       if (state.load !== "ready" || state.acting) return state;
