@@ -2,15 +2,28 @@ import { useEffect, useReducer } from "react";
 import { listProblems, toApiError, type ProblemSummary } from "../../lib/api";
 import { ago, dueLabel } from "../../lib/time";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
+import { Input } from "../../ui/Input/Input";
+import { Select } from "../../ui/Select/Select";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { Table, type Column } from "../../ui/Table/Table";
 import { initialProblemsState, problemsReducer } from "./problemsMachine";
+import {
+  STATUS_OPTIONS,
+  describeFilter,
+  visibleProblems,
+  type ProblemsFilter,
+  type ProblemsFilterEvent,
+  type StatusFilter,
+} from "./problemsFilter";
 import { StatusBadge } from "./StatusBadge";
 import "./ProblemsPage.css";
 
 export type ProblemsPageProps = {
   /** Changes when a sync finishes; the list reloads. */
   dataVersion: number;
+  /** Owned by the shell, so it survives leaving the screen. */
+  filter: ProblemsFilter;
+  onFilterChange: (event: ProblemsFilterEvent) => void;
 };
 
 function columns(now: Date): Column<ProblemSummary>[] {
@@ -61,7 +74,11 @@ function columns(now: Date): Column<ProblemSummary>[] {
   ];
 }
 
-export function ProblemsPage({ dataVersion }: ProblemsPageProps) {
+export function ProblemsPage({
+  dataVersion,
+  filter,
+  onFilterChange,
+}: ProblemsPageProps) {
   const [state, dispatch] = useReducer(problemsReducer, initialProblemsState);
 
   useEffect(() => {
@@ -92,6 +109,11 @@ export function ProblemsPage({ dataVersion }: ProblemsPageProps) {
         }
       : null;
 
+  const shown =
+    state.status === "ready"
+      ? visibleProblems(state.problems, filter)
+      : { rows: [], more: 0 };
+
   return (
     <div className="problems-page">
       <header className="problems-page__header">
@@ -111,21 +133,63 @@ export function ProblemsPage({ dataVersion }: ProblemsPageProps) {
           Could not load problems: {state.error.message}
         </p>
       )}
-      {state.status === "ready" &&
-        (state.problems.length === 0 ? (
-          <EmptyState title="No problems yet">
-            Add your Codeforces handle in Settings and sync.
-          </EmptyState>
-        ) : (
-          <Table
-            caption="Problems"
-            columns={columns(new Date())}
-            rows={state.problems}
-            rowKey={(p) => String(p.id)}
-            zebra
-            maxHeight="calc(100vh - 10rem)"
-          />
-        ))}
+      {state.status === "ready" && state.problems.length === 0 && (
+        <EmptyState title="No problems yet">
+          Add your Codeforces handle in Settings and sync.
+        </EmptyState>
+      )}
+      {state.status === "ready" && state.problems.length > 0 && (
+        <>
+          <div className="problems-page__filters">
+            <Select
+              label="Status"
+              size="sm"
+              value={filter.status}
+              onChange={(e) =>
+                onFilterChange({
+                  type: "setStatus",
+                  status: e.target.value as StatusFilter,
+                })
+              }
+            >
+              {STATUS_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              label="Search"
+              size="sm"
+              type="search"
+              placeholder="Name or problem id"
+              value={filter.search}
+              onChange={(e) =>
+                onFilterChange({ type: "setSearch", search: e.target.value })
+              }
+            />
+          </div>
+          {shown.rows.length === 0 ? (
+            <EmptyState title="No matching problems">
+              Nothing matches {describeFilter(filter)}.
+            </EmptyState>
+          ) : (
+            <>
+              <Table
+                caption="Problems"
+                columns={columns(new Date())}
+                rows={shown.rows}
+                rowKey={(p) => String(p.id)}
+                zebra
+                maxHeight="calc(100vh - 14rem)"
+              />
+              {shown.more > 0 && (
+                <p className="problems-page__more">{shown.more} more match</p>
+              )}
+            </>
+          )}
+        </>
+      )}
     </div>
   );
 }

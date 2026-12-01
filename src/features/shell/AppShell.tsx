@@ -1,5 +1,9 @@
 import { useEffect, useReducer, useRef } from "react";
 import { listAccounts } from "../../lib/api";
+import {
+  initialProblemsFilter,
+  problemsFilterReducer,
+} from "../problems/problemsFilter";
 import { ProblemsPage } from "../problems/ProblemsPage";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SyncIndicator } from "../sync/SyncIndicator";
@@ -12,6 +16,10 @@ import "./AppShell.css";
 /** Sidebar with the sections and the sync indicator; the open screen beside it. */
 export function AppShell() {
   const [nav, dispatch] = useReducer(navReducer, initialNavState);
+  const [problemsFilter, filterDispatch] = useReducer(
+    problemsFilterReducer,
+    initialProblemsFilter,
+  );
   const sync = useSync();
   const dataVersion = sync.state.finishedRuns;
 
@@ -63,7 +71,11 @@ export function AppShell() {
       <main className="app-shell__main">
         {nav.screen === "today" && <TodayPage dataVersion={dataVersion} />}
         {nav.screen === "problems" && (
-          <ProblemsPage dataVersion={dataVersion} />
+          <ProblemsPage
+            dataVersion={dataVersion}
+            filter={problemsFilter}
+            onFilterChange={filterDispatch}
+          />
         )}
         {nav.screen === "settings" && (
           <SettingsPage onAccountAdded={sync.start} dataVersion={dataVersion} />
