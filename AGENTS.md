@@ -40,6 +40,7 @@ If passing would mean skipping a test, allowing a lint, loosening a rule, or tur
 - Components call typed wrappers in `src/lib/api.ts`; it is the only file that imports `@tauri-apps/api/core` (ESLint enforces this). Every command gets a wrapper there.
 - Screens and styling: read `docs/design-system.md` first. Primitives live in `src/ui/<Name>/`, and colors come from tokens in `src/ui/tokens.css`.
 - Screen logic is a pure reducer over a discriminated-union state (see `src/features/health/healthMachine.ts`). Components render state and dispatch events; side effects run in `useEffect` keyed on the state that needs them. React's `useReducer` only; ask before adding a state library.
+- Keyboard handling, per-screen state and the planned primitives: `docs/plan/frontend.md` §3, §6–8.
 
 ## Database
 
