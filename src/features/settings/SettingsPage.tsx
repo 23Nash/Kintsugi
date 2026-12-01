@@ -16,7 +16,11 @@ import { Spinner } from "../../ui/Spinner/Spinner";
 import { HealthCard } from "../health/HealthCard";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
 import { capReducer, initialCapState } from "./capMachine";
-import { initialTrackingState, trackingReducer } from "./trackingMachine";
+import {
+  initialTrackingState,
+  isDirty,
+  trackingReducer,
+} from "./trackingMachine";
 import "./SettingsPage.css";
 
 export type SettingsPageProps = {
@@ -142,6 +146,7 @@ export function SettingsPage({
 
   const [cap, capDispatch] = useReducer(capReducer, initialCapState);
   useEffect(() => {
+    if (cap.status !== "loading") return;
     let cancelled = false;
     getSettings().then(
       (settings) => {
@@ -155,7 +160,7 @@ export function SettingsPage({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [cap.status]);
 
   const savingCap = cap.status === "ready" ? cap.saving : null;
   useEffect(() => {
@@ -282,7 +287,12 @@ export function SettingsPage({
               onChange={(e) =>
                 capDispatch({ type: "draftChanged", draft: e.target.value })
               }
-              error={cap.error ? cap.error.message : undefined}
+              error={
+                cap.error?.kind === "validation" &&
+                cap.error.field === "dailyCap"
+                  ? cap.error.message
+                  : undefined
+              }
               help="Reviews shown per day on Today, from 1 to 20."
             />
             <Button
@@ -295,6 +305,15 @@ export function SettingsPage({
             </Button>
           </form>
         )}
+        {cap.status === "ready" &&
+          cap.error &&
+          !(
+            cap.error.kind === "validation" && cap.error.field === "dailyCap"
+          ) && (
+            <p role="alert" className="settings-page__error">
+              {cap.error.message}
+            </p>
+          )}
         {cap.status === "failed" && (
           <p role="alert" className="settings-page__error">
             Could not load the daily cap: {cap.error.message}
@@ -330,7 +349,7 @@ export function SettingsPage({
             <Button
               type="submit"
               variant="primary"
-              disabled={tracking.saving !== null}
+              disabled={tracking.saving !== null || !isDirty(tracking)}
               aria-label="Save tracking date"
             >
               Save
