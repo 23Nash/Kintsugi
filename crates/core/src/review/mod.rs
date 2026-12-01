@@ -11,11 +11,11 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::settings::get_settings;
+use crate::settings::{get_settings, track_failures_cutoff};
 use crate::time::{end_of_local_day, iso_from_unix};
 use crate::tracker::Verdict;
 use crate::{Error, Pool, Result};
-use attempt::{Sub, attempts};
+use attempt::{Outcome, Sub, attempts};
 use queue::{Candidate, build_queue};
 use schedule::{Event, Review, State, fold};
 
@@ -103,6 +103,7 @@ impl OwnerAction {
 /// Folds every problem that has submissions or actions.
 async fn folds(pool: &Pool) -> Result<HashMap<i64, Review>> {
     let settings = get_settings(pool).await?;
+    let cutoff = track_failures_cutoff(pool).await?;
     let subs: Vec<(i64, i64, String)> = sqlx::query_as(
         "SELECT problem_id, unixepoch(submitted_at), verdict FROM submissions
          ORDER BY problem_id, submitted_at, id",
@@ -128,7 +129,15 @@ async fn folds(pool: &Pool) -> Result<HashMap<i64, Review>> {
     for (problem_id, list) in by_problem {
         let entry = events.entry(problem_id).or_default();
         for a in attempts(&list, settings.session_gap_secs, threshold) {
-            entry.push((a.at, Event::Attempt(a.outcome)));
+            let old = cutoff.is_some_and(|c| a.at < c);
+            entry.push((
+                a.at,
+                match a.outcome {
+                    Outcome::Failed if old => Event::History { solved: false },
+                    Outcome::Struggled if old => Event::History { solved: true },
+                    outcome => Event::Attempt(outcome),
+                },
+            ));
         }
     }
     for (problem_id, kind, until, at) in actions {

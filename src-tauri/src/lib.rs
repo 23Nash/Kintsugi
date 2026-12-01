@@ -51,6 +51,7 @@ pub fn run() {
             commands::remove_account,
             commands::get_settings,
             commands::set_daily_cap,
+            commands::set_track_failures_since,
             commands::sync_status,
             commands::start_sync,
             commands::list_problems,

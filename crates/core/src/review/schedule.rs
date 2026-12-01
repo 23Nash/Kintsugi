@@ -14,6 +14,11 @@ pub const LADDER_DAYS: [i64; 4] = [3, 10, 30, 90];
 pub enum Event {
     /// A synced attempt.
     Attempt(Outcome),
+    /// A failed or struggled attempt from before the tracking cutoff: history
+    /// only. `solved` says whether it ended in an accepted submission.
+    History {
+        solved: bool,
+    },
     /// The owner says they re-solved it (on the judge or on paper).
     Solved,
     /// The owner says they tried and failed.
@@ -101,6 +106,7 @@ impl Review {
             Event::Attempt(Outcome::Clean) | Event::Solved => self.pass(at),
             Event::Attempt(Outcome::Struggled) => self.hard(at),
             Event::Attempt(Outcome::Failed) | Event::Failed => self.fail(at),
+            Event::History { solved } => self.solved |= solved,
             Event::Skip => self.retired = true,
             Event::Unskip => self.retired = false,
             Event::Snooze(until) => {
@@ -189,6 +195,14 @@ mod tests {
         assert_eq!(r.state, State::Untracked);
         assert!(r.solved);
         assert_eq!(r.due, None);
+    }
+
+    #[test]
+    fn a_pre_cutoff_failure_is_history() {
+        let r = fold(&[(T0, History { solved: false })]);
+        assert_eq!((r.state, r.due, r.solved), (State::Untracked, None, false));
+        let r = fold(&[(T0, History { solved: true })]);
+        assert_eq!((r.state, r.due, r.solved), (State::Untracked, None, true));
     }
 
     #[test]

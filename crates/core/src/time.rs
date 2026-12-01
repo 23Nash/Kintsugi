@@ -30,6 +30,44 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (year, month, day)
 }
 
+/// The first second of the UTC day that contains `t`.
+pub fn start_of_utc_day(t: i64) -> i64 {
+    t.div_euclid(SECS_PER_DAY) * SECS_PER_DAY
+}
+
+/// Parses a `YYYY-MM-DD` date as unix seconds at 00:00 UTC; `None` if it is not a real date.
+pub fn unix_from_date(text: &str) -> Option<i64> {
+    let b = text.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let num = |range: std::ops::Range<usize>| -> Option<i64> {
+        let part = &text[range];
+        part.bytes()
+            .all(|c| c.is_ascii_digit())
+            .then(|| part.parse().ok())
+            .flatten()
+    };
+    let (year, month, day) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    if !(1..=12).contains(&month) || day < 1 {
+        return None;
+    }
+    let secs = days_from_civil(year, month, day) * SECS_PER_DAY;
+    // Reject dates that roll over, such as 2026-02-30.
+    (iso_from_unix(secs)[..10] == *text).then_some(secs)
+}
+
+/// A proleptic Gregorian date to days since 1970-01-01 (Howard Hinnant's algorithm).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
 /// The owner's local day number for `t`, given their UTC offset in seconds.
 pub fn local_day(t: i64, utc_offset_secs: i32) -> i64 {
     (t + i64::from(utc_offset_secs)).div_euclid(SECS_PER_DAY)
@@ -50,6 +88,24 @@ mod tests {
         assert_eq!(iso_from_unix(951_782_400), "2000-02-29T00:00:00.000Z");
         assert_eq!(iso_from_unix(1_794_066_910), "2026-11-07T15:55:10.000Z");
         assert_eq!(iso_from_unix(-1), "1969-12-31T23:59:59.000Z");
+    }
+
+    #[test]
+    fn parses_dates_and_rejects_impossible_ones() {
+        assert_eq!(unix_from_date("1970-01-01"), Some(0));
+        assert_eq!(unix_from_date("2000-02-29"), Some(951_782_400));
+        assert_eq!(unix_from_date("2026-02-30"), None);
+        assert_eq!(unix_from_date("2026-13-01"), None);
+        assert_eq!(unix_from_date("2026-1-01"), None);
+        assert_eq!(unix_from_date("+026-12-01"), None);
+        assert_eq!(unix_from_date(""), None);
+    }
+
+    #[test]
+    fn start_of_utc_day_floors() {
+        assert_eq!(start_of_utc_day(86_399), 0);
+        assert_eq!(start_of_utc_day(86_400), 86_400);
+        assert_eq!(start_of_utc_day(-1), -86_400);
     }
 
     #[test]

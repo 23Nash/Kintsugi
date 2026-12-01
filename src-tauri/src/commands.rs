@@ -61,6 +61,14 @@ pub async fn set_daily_cap(db: State<'_, DbState>, cap: i64) -> Result<Settings,
 }
 
 #[tauri::command]
+pub async fn set_track_failures_since(
+    db: State<'_, DbState>,
+    date: Option<String>,
+) -> Result<Settings, CommandError> {
+    Ok(tracker_core::settings::set_track_failures_since(db.pool()?, date.as_deref()).await?)
+}
+
+#[tauri::command]
 pub fn sync_status(slot: State<'_, Arc<SyncSlot>>) -> SyncStatus {
     slot.current()
 }
