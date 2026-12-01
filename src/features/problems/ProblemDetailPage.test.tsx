@@ -99,6 +99,40 @@ describe("ProblemDetailPage", () => {
     expect(api.getProblem).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps the detail and shows the error when an action fails", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+    });
+    vi.mocked(api.recordAction).mockRejectedValue({
+      kind: "database",
+      message: "locked",
+    });
+    open();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("locked");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Clock Conversion",
+    );
+    expect(screen.queryByText(/Could not load problem/)).toBeNull();
+  });
+
+  it("shows run time and memory for each submission", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [
+        submission({ id: 2, timeMs: 46, memoryBytes: 3 * 1024 * 1024 }),
+        submission({ id: 1 }),
+      ],
+    });
+    open();
+
+    expect(await screen.findByText("46 ms")).toBeTruthy();
+    expect(screen.getByText("3.0 MB")).toBeTruthy();
+  });
+
   it("unskips a retired problem", async () => {
     vi.mocked(api.getProblem)
       .mockResolvedValueOnce({
