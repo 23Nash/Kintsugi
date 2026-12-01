@@ -12,7 +12,7 @@ You receive context pointers: the ticket number, the spec issue number, and the 
 
 ## Steps
 
-1. **Base.** Your worktree starts from the default branch. Run `git reset --hard spec/<feature>`, then `git switch -c ticket/<n>-<slug>`, with `<slug>` taken from the ticket title.
+1. **Base.** Run `git switch -c ticket/<n>-<slug> spec/<feature>`, with `<slug>` taken from the ticket title. On a retry the branch exists: run `git switch ticket/<n>-<slug>` instead.
 2. **Prepare.** Run `pnpm install --frozen-lockfile`, then `pnpm build`. The Tauri crate does not compile without `dist/`.
 3. **Read.** The ticket, the spec, and the `## Explorer notes` comment on the spec issue, through `gh api` (commands in `docs/agents/issue-tracker.md`). Then `AGENTS.md`, `GLOSSARY.md`, and the ADRs in the area you touch.
 4. **Build.** Call the Skill tool with `tdd` and work the ticket's criteria through its red → green loop. While working, run typecheck and single test files.
