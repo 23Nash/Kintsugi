@@ -1,4 +1,6 @@
-use tracker_core::review::{OwnerAction, ProblemStatus, list_problems, record_action, today_queue};
+use tracker_core::review::{
+    OwnerAction, ProblemStatus, get_problem, list_problems, record_action, today_queue,
+};
 use tracker_core::tracker::{ImportedSubmission, NewProblem, Verdict, import_submissions};
 use tracker_core::{Error, Pool, open_in_memory};
 
@@ -167,4 +169,54 @@ async fn an_action_on_a_missing_problem_is_not_found() {
         .await
         .unwrap_err();
     assert!(matches!(err, Error::NotFound), "{err:?}");
+}
+
+#[tokio::test]
+async fn get_problem_returns_summary_and_submissions_newest_first() -> tracker_core::Result<()> {
+    let pool = seeded().await?;
+    let id = id_of(&pool, "1/D").await?;
+    let detail = get_problem(&pool, id).await?;
+
+    assert_eq!(detail.problem.status, ProblemStatus::Repaired);
+    assert!(detail.problem.ever_repaired);
+    let verdicts: Vec<_> = detail.submissions.iter().map(|s| s.verdict).collect();
+    assert_eq!(verdicts, [Verdict::Accepted, Verdict::Wrong]);
+    assert!(detail.submissions[0].submitted_at > detail.submissions[1].submitted_at);
+
+    let listed = list_problems(&pool)
+        .await?
+        .into_iter()
+        .find(|p| p.id == id)
+        .expect("listed");
+    assert_eq!(detail.problem, listed);
+    Ok(())
+}
+
+#[tokio::test]
+async fn get_problem_follows_skip_and_unskip() -> tracker_core::Result<()> {
+    let pool = seeded().await?;
+    let id = id_of(&pool, "1/B").await?;
+    assert_eq!(
+        get_problem(&pool, id).await?.problem.status,
+        ProblemStatus::Broken
+    );
+    record_action(&pool, id, OwnerAction::Skip, T0, 0).await?;
+    assert_eq!(
+        get_problem(&pool, id).await?.problem.status,
+        ProblemStatus::Retired
+    );
+    record_action(&pool, id, OwnerAction::Unskip, T0 + 1, 0).await?;
+    assert_eq!(
+        get_problem(&pool, id).await?.problem.status,
+        ProblemStatus::Broken
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn get_problem_for_a_missing_id_is_not_found() -> tracker_core::Result<()> {
+    let pool = seeded().await?;
+    let err = get_problem(&pool, 9999).await.unwrap_err();
+    assert!(matches!(err, Error::NotFound), "{err:?}");
+    Ok(())
 }
