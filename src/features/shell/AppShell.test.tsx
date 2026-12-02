@@ -46,6 +46,8 @@ beforeEach(() => {
     more: 0,
     doneToday: 0,
     dailyCap: 3,
+    suggestions: [],
+    catalogueFetchedAt: null,
   });
   vi.mocked(api.listProblems).mockResolvedValue([]);
   vi.mocked(api.listAccounts).mockResolvedValue([]);

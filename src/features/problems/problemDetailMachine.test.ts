@@ -19,6 +19,7 @@ const ready: DetailState = {
   acting: null,
   confirmingEditorial: false,
   openingZed: false,
+  openingJudge: false,
   notice: null,
   actionError: null,
 };
@@ -118,5 +119,20 @@ describe("detailReducer", () => {
         action: "skip",
       }),
     ).toBe(initialDetailState);
+  });
+
+  it("opens the judge page once, then clears or keeps the error", () => {
+    const opening = detailReducer(ready, { type: "judgeRequested" });
+    expect(opening).toEqual({ ...ready, openingJudge: true });
+    expect(detailReducer(opening, { type: "judgeRequested" })).toBe(opening);
+    expect(detailReducer(opening, { type: "judgeOpened" })).toEqual(ready);
+    const failed = detailReducer(opening, {
+      type: "judgeFailed",
+      error: { kind: "unknown", message: "no browser" },
+    });
+    expect(failed).toEqual({
+      ...ready,
+      actionError: { kind: "unknown", message: "no browser" },
+    });
   });
 });
