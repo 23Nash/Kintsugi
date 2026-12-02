@@ -1,10 +1,11 @@
 // Pure navigation state for the app shell. No React, no I/O.
 
 /** A sidebar section. */
-export type Screen = "today" | "problems" | "settings";
+export type Screen = "today" | "practice" | "problems" | "settings";
 
 export const SCREENS: { screen: Screen; label: string }[] = [
   { screen: "today", label: "Today" },
+  { screen: "practice", label: "Practice" },
   { screen: "problems", label: "Problems" },
   { screen: "settings", label: "Settings" },
 ];

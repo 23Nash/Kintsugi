@@ -75,6 +75,11 @@ describe("command wrappers", () => {
     await api.todayQueue();
     await api.recordAction(7, "snooze");
     await api.recordAction(7, "editorial");
+    await api.practiceStatus();
+    await api.listFolders();
+    await api.setSolutionsRoot("C:\\Code");
+    await api.setSolutionsRoot(null);
+    await api.setListenerPort(1400);
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -97,7 +102,32 @@ describe("command wrappers", () => {
         "record_action",
         { problemId: 7, action: "editorial", utcOffsetSecs: offset },
       ],
+      ["practice_status", undefined],
+      ["list_folders", undefined],
+      ["set_solutions_root", { path: "C:\\Code" }],
+      ["set_solutions_root", { path: null }],
+      ["set_listener_port", { port: 1400 }],
     ]);
+  });
+
+  it("passes practice events to their handlers", async () => {
+    const unlisten = vi.fn();
+    mockedListen.mockResolvedValue(unlisten);
+    const folders: api.Folder[] = [];
+    const messages: string[] = [];
+
+    await api.onPracticeReceived((f) => folders.push(f));
+    await api.onPracticeRejected((m) => messages.push(m));
+    const [received, onReceived] = mockedListen.mock.calls[0];
+    const [rejected, onRejected] = mockedListen.mock.calls[1];
+    const folder = { id: 1, name: "G. Castle Defense" } as api.Folder;
+    onReceived({ event: received, id: 1, payload: folder });
+    onRejected({ event: rejected, id: 2, payload: "Not supported: x" });
+
+    expect(received).toBe("practice://received");
+    expect(rejected).toBe("practice://rejected");
+    expect(folders).toEqual([folder]);
+    expect(messages).toEqual(["Not supported: x"]);
   });
 
   it("rejects with an ApiError", async () => {

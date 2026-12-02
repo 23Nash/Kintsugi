@@ -6,6 +6,8 @@ import {
 } from "../problems/problemsFilter";
 import { ProblemDetailPage } from "../problems/ProblemDetailPage";
 import { ProblemsPage } from "../problems/ProblemsPage";
+import { PracticePage } from "../practice/PracticePage";
+import { usePracticeEvents } from "../practice/usePracticeEvents";
 import { SettingsPage } from "../settings/SettingsPage";
 import { SyncIndicator } from "../sync/SyncIndicator";
 import { shouldSyncOnLaunch } from "../sync/launchSync";
@@ -23,6 +25,12 @@ export function AppShell() {
   );
   const sync = useSync();
   const dataVersion = sync.state.finishedRuns;
+
+  // A problem sent by Competitive Companion (or a refusal) brings Practice forward.
+  const incoming = usePracticeEvents();
+  useEffect(() => {
+    if (incoming) dispatch({ type: "navigate", screen: "practice" });
+  }, [incoming]);
 
   // Once per app run, including StrictMode's double effect (refs survive it).
   const launchChecked = useRef(false);
@@ -71,6 +79,7 @@ export function AppShell() {
       </nav>
       <main className="app-shell__main">
         {nav.screen === "today" && <TodayPage dataVersion={dataVersion} />}
+        {nav.screen === "practice" && <PracticePage incoming={incoming} />}
         {nav.screen === "problems" && (
           <ProblemsPage
             dataVersion={dataVersion}

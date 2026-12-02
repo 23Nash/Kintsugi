@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialNavState, navReducer, sectionOf } from "./navMachine";
+import { SCREENS, initialNavState, navReducer, sectionOf } from "./navMachine";
 
 describe("navReducer", () => {
   it("starts on Today and moves between screens", () => {
@@ -12,6 +12,20 @@ describe("navReducer", () => {
     expect(navReducer(problems, { type: "navigate", screen: "problems" })).toBe(
       problems,
     );
+  });
+
+  it("lists Practice right after Today", () => {
+    expect(SCREENS.map((s) => s.screen)).toEqual([
+      "today",
+      "practice",
+      "problems",
+      "settings",
+    ]);
+    const practice = navReducer(initialNavState, {
+      type: "navigate",
+      screen: "practice",
+    });
+    expect(sectionOf(practice)).toBe("practice");
   });
 
   it("opens a problem and goes Back to Problems", () => {

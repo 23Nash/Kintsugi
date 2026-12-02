@@ -87,6 +87,10 @@ export type Settings = {
   trackFailuresSince: string | null;
   /** The date in force; null while there is no handle, meaning no cutoff. */
   effectiveTrackFailuresSince: string | null;
+  /** The chosen Solution folder root, or null for `<Documents>\Kintsugi Solutions`. */
+  solutionsRoot: string | null;
+  /** Port of the Competitive Companion listener on 127.0.0.1, 1024 to 65535. */
+  listenerPort: number;
 };
 
 export type SyncStatus = {
@@ -236,4 +240,71 @@ export function recordAction(
     action,
     utcOffsetSecs: utcOffsetSecs(),
   });
+}
+
+/** A Solution folder: the code and Sample tests for one problem. */
+export type Folder = {
+  id: number;
+  judge: string;
+  externalId: string;
+  name: string;
+  url: string;
+  path: string;
+  sourceFile: string;
+  timeLimitMs: number | null;
+  memoryLimitMb: number | null;
+  interactive: boolean;
+  inputKind: string;
+  outputKind: string;
+  /** Why local runs are off for this problem, or null when they are on. */
+  runsOffReason: string | null;
+  createdAt: string;
+};
+
+export type ListenerStatus =
+  | { state: "listening"; port: number }
+  | { state: "portInUse"; port: number }
+  | { state: "stopped" };
+
+export type PracticeStatus = {
+  listener: ListenerStatus;
+  /** The folder root in force: the chosen one, else the default. */
+  solutionsRoot: string;
+};
+
+export function practiceStatus(): Promise<PracticeStatus> {
+  return call<PracticeStatus>("practice_status");
+}
+
+/** Every Solution folder, newest first. */
+export function listFolders(): Promise<Folder[]> {
+  return call<Folder[]>("list_folders");
+}
+
+/** Sets where new Solution folders go (a full path), or restores the default with null. */
+export function setSolutionsRoot(path: string | null): Promise<Settings> {
+  return call<Settings>("set_solutions_root", { path });
+}
+
+/** Saves the port and restarts the listener on it. */
+export function setListenerPort(port: number): Promise<Settings> {
+  return call<Settings>("set_listener_port", { port });
+}
+
+/** Calls `handler` when a Solution folder was created or reused. */
+export function onPracticeReceived(
+  handler: (folder: Folder) => void,
+): Promise<() => void> {
+  return listen<Folder>("practice://received", (event) =>
+    handler(event.payload),
+  );
+}
+
+/** Calls `handler` with a message when a problem could not become a folder. */
+export function onPracticeRejected(
+  handler: (message: string) => void,
+): Promise<() => void> {
+  return listen<string>("practice://rejected", (event) =>
+    handler(event.payload),
+  );
 }
