@@ -38,6 +38,7 @@ function ready(folders: Folder[], selectedId: number | null): PracticeState {
     selectedId,
     listener: listening,
     opening: null,
+    openingJudge: null,
     running: null,
     reports: {},
     message: null,
@@ -138,6 +139,23 @@ describe("practiceReducer", () => {
     expect(
       practiceReducer(ready([], null), { type: "openRequested" }),
     ).toMatchObject({ opening: null });
+  });
+
+  it("opens the selected folder's problem page once, and shows why it failed", () => {
+    const state = ready([folder(2), folder(1)], 2);
+    const opening = practiceReducer(state, { type: "judgeRequested" });
+    expect(opening).toMatchObject({ openingJudge: 2 });
+    expect(practiceReducer(opening, { type: "judgeRequested" })).toBe(opening);
+    expect(practiceReducer(opening, { type: "judgeOpened" })).toEqual(state);
+    expect(
+      practiceReducer(opening, {
+        type: "judgeFailed",
+        error: { kind: "notFound", message: "Not found." },
+      }),
+    ).toMatchObject({ openingJudge: null, message: "Not found." });
+    expect(
+      practiceReducer(ready([], null), { type: "judgeRequested" }),
+    ).toMatchObject({ openingJudge: null });
   });
 
   it("ignores a selection of an unknown folder", () => {

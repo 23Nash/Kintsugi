@@ -4,6 +4,7 @@ import {
   listFolders,
   onPracticeRun,
   openInZed,
+  openProblemPage,
   practiceStatus,
   runTests,
   toApiError,
@@ -65,6 +66,28 @@ export function PracticePage({ incoming }: PracticePageProps) {
       cancelled = true;
     };
   }, [opening]);
+
+  const openingJudge = state.status === "ready" ? state.openingJudge : null;
+  const judgeFolder =
+    state.status === "ready"
+      ? (state.folders.find((f) => f.id === openingJudge) ?? null)
+      : null;
+  useEffect(() => {
+    if (judgeFolder === null) return;
+    let cancelled = false;
+    openProblemPage(judgeFolder.judge, judgeFolder.externalId).then(
+      () => {
+        if (!cancelled) dispatch({ type: "judgeOpened" });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "judgeFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [judgeFolder]);
 
   const running = state.status === "ready" ? state.running : null;
   useEffect(() => {
@@ -225,6 +248,12 @@ export function PracticePage({ incoming }: PracticePageProps) {
                     onClick={() => dispatch({ type: "openRequested" })}
                   >
                     Open in Zed
+                  </Button>
+                  <Button
+                    disabled={state.openingJudge !== null}
+                    onClick={() => dispatch({ type: "judgeRequested" })}
+                  >
+                    Open on judge
                   </Button>
                   <Button
                     variant="primary"
