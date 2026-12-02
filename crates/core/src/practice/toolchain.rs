@@ -9,7 +9,7 @@ use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::{Error, Result};
 
@@ -205,6 +205,33 @@ impl JdkToolchain {
     }
 }
 
+/// Everything a pipe yields until it closes, as lossy UTF-8.
+async fn read_all<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>) -> String {
+    let mut bytes = Vec::new();
+    if let Some(mut pipe) = pipe {
+        let _ = pipe.read_to_end(&mut bytes).await;
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// Stops the process and reaps it. On Windows the JDK's `java.exe` can start a
+/// second `java.exe` that does the work, and killing only the first leaves it
+/// running, so `taskkill /T` ends the whole tree first.
+async fn kill_tree(child: &mut tokio::process::Child) {
+    #[cfg(windows)]
+    if let Some(pid) = child.id() {
+        let mut taskkill = tokio::process::Command::new("taskkill");
+        taskkill
+            .args(["/F", "/T", "/PID", &pid.to_string()])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = taskkill.status().await;
+    }
+    let _ = child.kill().await;
+}
+
 fn process(command: &CommandLine) -> tokio::process::Command {
     let mut process = tokio::process::Command::new(&command.program);
     process.args(&command.args).kill_on_drop(true);
@@ -245,28 +272,35 @@ impl Toolchain for JdkToolchain {
                 let _ = pipe.write_all(&input).await;
             });
         }
+        let stdout = tokio::spawn(read_all(child.stdout.take()));
+        let stderr = tokio::spawn(read_all(child.stderr.take()));
         let started = Instant::now();
-        // Dropping the future on timeout drops the child, which kills it.
-        let waited = tokio::time::timeout(wall_limit, child.wait_with_output()).await;
+        let waited = tokio::time::timeout(wall_limit, child.wait()).await;
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         Ok(match waited {
-            Ok(output) => {
-                let output = output?;
+            Ok(status) => {
+                let status = status?;
                 RunOutput {
-                    stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-                    stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-                    exit_code: output.status.code(),
+                    stdout: stdout.await.unwrap_or_default(),
+                    stderr: stderr.await.unwrap_or_default(),
+                    exit_code: status.code(),
                     elapsed_ms,
                     killed: false,
                 }
             }
-            Err(_) => RunOutput {
-                stdout: String::new(),
-                stderr: String::new(),
-                exit_code: None,
-                elapsed_ms,
-                killed: true,
-            },
+            Err(_) => {
+                // Kill and reap, so no process outlives the run.
+                kill_tree(&mut child).await;
+                stdout.abort();
+                stderr.abort();
+                RunOutput {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    exit_code: None,
+                    elapsed_ms,
+                    killed: true,
+                }
+            }
         })
     }
 }

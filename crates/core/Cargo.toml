@@ -14,7 +14,7 @@ serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["time", "sync", "net", "fs", "process"] }
+tokio = { workspace = true, features = ["time", "sync", "net", "fs", "process", "io-util"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["time", "sync", "test-util", "net", "io-util"] }
