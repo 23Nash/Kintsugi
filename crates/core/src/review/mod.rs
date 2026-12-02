@@ -6,6 +6,7 @@
 pub mod attempt;
 pub mod queue;
 pub mod schedule;
+pub mod suggestions;
 
 use std::collections::HashMap;
 
@@ -19,6 +20,7 @@ use crate::{Error, Pool, Result};
 use attempt::{Outcome, Sub, attempts};
 use queue::{Candidate, build_queue};
 use schedule::{Event, Review, State, fold};
+use suggestions::{Suggestion, catalogue_fetched_at, suggestions};
 
 /// A problem's status as the UI shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -111,6 +113,10 @@ pub struct TodayQueue {
     pub more: usize,
     pub done_today: usize,
     pub daily_cap: i64,
+    /// Not part of the queue or the cap; shown after it.
+    pub suggestions: Vec<Suggestion>,
+    /// When the problem list was last fetched; `None` if never.
+    pub catalogue_fetched_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -364,6 +370,8 @@ pub async fn today_queue(pool: &Pool, now: i64, utc_offset_secs: i32) -> Result<
         more: queue.more,
         done_today: queue.done_today,
         daily_cap: settings.daily_cap,
+        suggestions: suggestions(pool).await?,
+        catalogue_fetched_at: catalogue_fetched_at(pool).await?,
     })
 }
 
