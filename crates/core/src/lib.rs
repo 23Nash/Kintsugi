@@ -5,6 +5,7 @@
 pub mod accounts;
 pub mod db;
 pub mod error;
+pub mod practice;
 pub mod review;
 pub mod settings;
 pub mod sync;
