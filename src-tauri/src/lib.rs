@@ -39,6 +39,7 @@ pub fn run() {
     install_panic_hook();
     let result = tauri::Builder::default()
         .plugin(log_plugin())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let db = tauri::async_runtime::block_on(open_database(app.handle()));
             let practice = tauri::async_runtime::block_on(start_practice(app.handle(), &db));
@@ -65,6 +66,7 @@ pub fn run() {
             commands::practice_status,
             commands::list_folders,
             commands::open_in_zed,
+            commands::open_problem_page,
             commands::set_solutions_root,
             commands::set_listener_port,
         ])

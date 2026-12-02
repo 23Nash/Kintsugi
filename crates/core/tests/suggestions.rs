@@ -3,11 +3,11 @@
 use tracker_core::practice::problem_page_url;
 use tracker_core::review::today_queue;
 use tracker_core::tracker::{ImportedSubmission, NewProblem, Verdict, import_submissions};
-use tracker_core::{Error, Pool, open_in_memory};
+use tracker_core::{Error, Pool, Result, open_in_memory};
 
 const T0: i64 = 1_800_000_000;
 
-async fn catalogue(pool: &Pool, id: &str, rating: Option<i64>, solved: i64) {
+async fn catalogue(pool: &Pool, id: &str, rating: Option<i64>, solved: i64) -> Result<()> {
     sqlx::query(
         "INSERT INTO problemset (judge, external_id, name, rating, solved_count)
          VALUES ('codeforces', ?, ?, ?, ?)",
@@ -17,11 +17,11 @@ async fn catalogue(pool: &Pool, id: &str, rating: Option<i64>, solved: i64) {
     .bind(rating)
     .bind(solved)
     .execute(pool)
-    .await
-    .unwrap();
+    .await?;
+    Ok(())
 }
 
-async fn submit(pool: &Pool, id: &str) {
+async fn submit(pool: &Pool, id: &str) -> Result<()> {
     let sub = ImportedSubmission {
         external_id: "1".into(),
         problem: NewProblem {
@@ -40,71 +40,69 @@ async fn submit(pool: &Pool, id: &str) {
         time_ms: None,
         memory_bytes: None,
     };
-    import_submissions(pool, "codeforces", &[sub])
-        .await
-        .unwrap();
+    import_submissions(pool, "codeforces", &[sub]).await?;
+    Ok(())
 }
 
-async fn folder(pool: &Pool, id: &str) {
+async fn folder(pool: &Pool, id: &str) -> Result<()> {
     sqlx::query(
         "INSERT INTO solution_folders (judge, external_id, name, url, path, source_file)
          VALUES ('codeforces', ?, 'n', 'u', 'p', 'Main.java')",
     )
     .bind(id)
     .execute(pool)
-    .await
-    .unwrap();
+    .await?;
+    Ok(())
 }
 
-async fn ids(pool: &Pool) -> Vec<String> {
-    today_queue(pool, T0, 0)
-        .await
-        .unwrap()
+async fn ids(pool: &Pool) -> Result<Vec<String>> {
+    let today = today_queue(pool, T0, 0).await?;
+    Ok(today
         .suggestions
         .into_iter()
         .map(|s| s.external_id)
-        .collect()
+        .collect())
 }
 
 #[tokio::test]
 async fn suggestions_keep_only_the_800_to_1000_band() {
     let pool = open_in_memory().await.unwrap();
-    catalogue(&pool, "1/A", Some(799), 90).await;
-    catalogue(&pool, "2/A", Some(800), 80).await;
-    catalogue(&pool, "3/A", Some(1000), 70).await;
-    catalogue(&pool, "4/A", Some(1001), 60).await;
-    catalogue(&pool, "5/A", None, 50).await;
+    catalogue(&pool, "1/A", Some(799), 90).await.unwrap();
+    catalogue(&pool, "2/A", Some(800), 80).await.unwrap();
+    catalogue(&pool, "3/A", Some(1000), 70).await.unwrap();
+    catalogue(&pool, "4/A", Some(1001), 60).await.unwrap();
+    catalogue(&pool, "5/A", None, 50).await.unwrap();
 
-    assert_eq!(ids(&pool).await, ["2/A", "3/A"]);
+    assert_eq!(ids(&pool).await.unwrap(), ["2/A", "3/A"]);
 }
 
 #[tokio::test]
 async fn suggestions_are_most_solved_first_then_id_and_at_most_3() {
     let pool = open_in_memory().await.unwrap();
-    catalogue(&pool, "9/A", Some(800), 10).await;
-    catalogue(&pool, "8/B", Some(900), 50).await;
-    catalogue(&pool, "8/A", Some(900), 50).await;
-    catalogue(&pool, "7/A", Some(1000), 20).await;
+    catalogue(&pool, "9/A", Some(800), 10).await.unwrap();
+    catalogue(&pool, "8/B", Some(900), 50).await.unwrap();
+    catalogue(&pool, "8/A", Some(900), 50).await.unwrap();
+    catalogue(&pool, "7/A", Some(1000), 20).await.unwrap();
 
-    assert_eq!(ids(&pool).await, ["8/A", "8/B", "7/A"]);
+    assert_eq!(ids(&pool).await.unwrap(), ["8/A", "8/B", "7/A"]);
 }
 
 #[tokio::test]
 async fn a_problem_the_owner_submitted_is_not_suggested() {
     let pool = open_in_memory().await.unwrap();
-    catalogue(&pool, "1/A", Some(800), 30).await;
-    catalogue(&pool, "2/A", Some(800), 20).await;
-    submit(&pool, "1/A").await;
+    catalogue(&pool, "1/A", Some(800), 30).await.unwrap();
+    catalogue(&pool, "2/A", Some(800), 20).await.unwrap();
+    submit(&pool, "1/A").await.unwrap();
 
-    assert_eq!(ids(&pool).await, ["2/A"]);
+    assert_eq!(ids(&pool).await.unwrap(), ["2/A"]);
 }
 
 #[tokio::test]
 async fn a_problem_with_a_solution_folder_stays_and_is_marked_started() {
     let pool = open_in_memory().await.unwrap();
-    catalogue(&pool, "1/A", Some(800), 30).await;
-    catalogue(&pool, "2/A", Some(800), 20).await;
-    folder(&pool, "1/A").await;
+    catalogue(&pool, "1/A", Some(800), 30).await.unwrap();
+    catalogue(&pool, "2/A", Some(800), 20).await.unwrap();
+    folder(&pool, "1/A").await.unwrap();
 
     let today = today_queue(&pool, T0, 0).await.unwrap();
 
@@ -122,7 +120,7 @@ async fn a_problem_with_a_solution_folder_stays_and_is_marked_started() {
 #[tokio::test]
 async fn suggestions_do_not_enter_the_queue_or_the_cap() {
     let pool = open_in_memory().await.unwrap();
-    catalogue(&pool, "1/A", Some(800), 30).await;
+    catalogue(&pool, "1/A", Some(800), 30).await.unwrap();
 
     let today = today_queue(&pool, T0, 0).await.unwrap();
 

@@ -226,6 +226,22 @@ pub async fn open_in_zed(db: State<'_, DbState>, folder_id: i64) -> Result<(), C
     )?)
 }
 
+/// Opens a problem's page in the browser. The URL is built from the judge's
+/// stored base URL; the caller passes only the judge and the problem id.
+#[tauri::command]
+pub async fn open_problem_page(
+    app: AppHandle,
+    db: State<'_, DbState>,
+    judge: String,
+    external_id: String,
+) -> Result<(), CommandError> {
+    let url = tracker_core::practice::problem_page_url(db.pool()?, &judge, &external_id).await?;
+    tauri_plugin_opener::OpenerExt::opener(&app)
+        .open_url(url, None::<&str>)
+        .map_err(|e| tracker_core::Error::Upstream(format!("cannot open the browser: {e}")))?;
+    Ok(())
+}
+
 /// Sets where new Solution folders go, or restores the default with null.
 #[tauri::command]
 pub async fn set_solutions_root(
