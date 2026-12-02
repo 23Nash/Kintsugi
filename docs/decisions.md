@@ -109,7 +109,7 @@ Record every choice the handoff left open, every departure from it, and every ne
 | `tokio` (core, `time` and `sync`)                      | Rate-limit sleeps and the limiter lock. Already in the tree through sqlx; tests add `test-util` for paused time                                                                            |
 | `axum` 0.8.9 (core, `http1` and `tokio` only)          | Competitive Companion listener on 127.0.0.1: `POST /` with a body extractor and a 400 reply. Runs on the existing tokio runtime; no default features, so no JSON, form or query extractors |
 | `tauri-plugin-opener` 2.7.3 (src-tauri, Rust only)     | Opens a problem page in the default browser from `open_problem_page`. Called from Rust with a URL built in core, so no JS package and no capability grant: the webview cannot open URLs    |
-| `tokio` features `net` and `fs` (core)                 | `net` binds the listener socket; `fs` writes Solution folder files without blocking the runtime. `process` comes with the local runs step                                                  |
+| `tokio` features `net` and `fs` (core)                 | `net` binds the listener socket; `fs` writes Solution folder files without blocking the runtime. `process` starts `javac` and `java` for Local runs, with a kill on the 10 s wall limit    |
 
 - Removed `panic = "abort"` from the release profile (plan decision 4): a panic in a background task unwinds instead of killing the app, and the panic hook can log it.
 
