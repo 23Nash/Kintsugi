@@ -88,27 +88,27 @@ Record every choice the handoff left open, every departure from it, and every ne
 
 ## Dependencies added
 
-| Package                                                | Why                                                                                                                              |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `sqlx`                                                 | Database access and migrations (handoff)                                                                                         |
-| `tokio` (dev, core)                                    | Async test runtime (`#[tokio::test]`); the app uses Tauri's Tokio runtime                                                        |
-| `thiserror`                                            | Core error type (handoff)                                                                                                        |
-| `serde_json` (core)                                    | Core `Serialization` error wraps `serde_json::Error`                                                                             |
-| `serde`                                                | Serialise `Health` and `CommandError` to the frontend                                                                            |
-| `eslint`, `@eslint/js`, `typescript-eslint`, `globals` | ESLint (handoff)                                                                                                                 |
-| `eslint-plugin-react-hooks`                            | Enforce hook rules; the reducer pattern leans on `useEffect`                                                                     |
-| `prettier`, `eslint-config-prettier`                   | Prettier, and keep ESLint from fighting it (handoff)                                                                             |
-| `vitest`                                               | Tests (handoff)                                                                                                                  |
-| `jsdom`                                                | DOM for component tests                                                                                                          |
-| `@testing-library/react`, `@testing-library/dom`       | Render components and query by role in tests                                                                                     |
-| `stylelint` (18.0.0, exact)                            | Fail `pnpm lint` on raw colors outside `src/ui/tokens.css`. Owner-approved 2026-11-26. 18.0.0, not 18.1.0: 18.1.0 was 6 days old |
-| `tauri-plugin-log` (2.10.2, Rust only)                 | Log file in the app log dir plus stdout, with rotation. 2.x to match Tauri 2; 3.0 is alpha. No JS package, no capability         |
-| `log` (src-tauri)                                      | Direct dependency so the shell logs through the same facade the plugin installs                                                  |
-| `reqwest` 0.13.5 (core)                                | HTTP client for judge sync. `default-features = false` with `rustls-no-provider`, `gzip`, `http2`, `query`, `system-proxy`       |
-| `rustls` 0.23.46 (core, `ring` only)                   | TLS provider for reqwest. `ring`, Tauri's own choice, instead of aws-lc, which needs more toolchain on Windows (plan decision 9) |
-| `tokio` (core, `time` and `sync`)                      | Rate-limit sleeps and the limiter lock. Already in the tree through sqlx; tests add `test-util` for paused time                  |
+| Package                                                | Why                                                                                                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sqlx`                                                 | Database access and migrations (handoff)                                                                                                                                                   |
+| `tokio` (dev, core)                                    | Async test runtime (`#[tokio::test]`); the app uses Tauri's Tokio runtime                                                                                                                  |
+| `thiserror`                                            | Core error type (handoff)                                                                                                                                                                  |
+| `serde_json` (core)                                    | Core `Serialization` error wraps `serde_json::Error`                                                                                                                                       |
+| `serde`                                                | Serialise `Health` and `CommandError` to the frontend                                                                                                                                      |
+| `eslint`, `@eslint/js`, `typescript-eslint`, `globals` | ESLint (handoff)                                                                                                                                                                           |
+| `eslint-plugin-react-hooks`                            | Enforce hook rules; the reducer pattern leans on `useEffect`                                                                                                                               |
+| `prettier`, `eslint-config-prettier`                   | Prettier, and keep ESLint from fighting it (handoff)                                                                                                                                       |
+| `vitest`                                               | Tests (handoff)                                                                                                                                                                            |
+| `jsdom`                                                | DOM for component tests                                                                                                                                                                    |
+| `@testing-library/react`, `@testing-library/dom`       | Render components and query by role in tests                                                                                                                                               |
+| `stylelint` (18.0.0, exact)                            | Fail `pnpm lint` on raw colors outside `src/ui/tokens.css`. Owner-approved 2026-11-26. 18.0.0, not 18.1.0: 18.1.0 was 6 days old                                                           |
+| `tauri-plugin-log` (2.10.2, Rust only)                 | Log file in the app log dir plus stdout, with rotation. 2.x to match Tauri 2; 3.0 is alpha. No JS package, no capability                                                                   |
+| `log` (src-tauri)                                      | Direct dependency so the shell logs through the same facade the plugin installs                                                                                                            |
+| `reqwest` 0.13.5 (core)                                | HTTP client for judge sync. `default-features = false` with `rustls-no-provider`, `gzip`, `http2`, `query`, `system-proxy`                                                                 |
+| `rustls` 0.23.46 (core, `ring` only)                   | TLS provider for reqwest. `ring`, Tauri's own choice, instead of aws-lc, which needs more toolchain on Windows (plan decision 9)                                                           |
+| `tokio` (core, `time` and `sync`)                      | Rate-limit sleeps and the limiter lock. Already in the tree through sqlx; tests add `test-util` for paused time                                                                            |
 | `axum` 0.8.9 (core, `http1` and `tokio` only)          | Competitive Companion listener on 127.0.0.1: `POST /` with a body extractor and a 400 reply. Runs on the existing tokio runtime; no default features, so no JSON, form or query extractors |
-| `tokio` features `net` and `fs` (core)                 | `net` binds the listener socket; `fs` writes Solution folder files without blocking the runtime. `process` comes with the local runs step |
+| `tokio` features `net` and `fs` (core)                 | `net` binds the listener socket; `fs` writes Solution folder files without blocking the runtime. `process` comes with the local runs step                                                  |
 
 - Removed `panic = "abort"` from the release profile (plan decision 4): a panic in a background task unwinds instead of killing the app, and the panic hook can log it.
 
