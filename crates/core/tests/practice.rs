@@ -15,6 +15,14 @@ mod test_dir;
 
 use test_dir::unique_dir;
 
+/// Unwraps in helpers, which clippy's test allowance does not cover.
+fn ok<T, E: std::fmt::Debug>(result: Result<T, E>) -> T {
+    match result {
+        Ok(value) => value,
+        Err(error) => panic!("{error:?}"),
+    }
+}
+
 struct Harness {
     pool: Pool,
     listener: Listener,
@@ -26,9 +34,9 @@ struct Harness {
 
 async fn harness() -> Harness {
     // Installs the TLS provider reqwest needs, as the app does at startup.
-    let _ = ReqwestFetcher::new().unwrap();
-    let pool = open_in_memory().await.unwrap();
-    let root = unique_dir("practice").unwrap();
+    let _ = ok(ReqwestFetcher::new());
+    let pool = ok(open_in_memory().await);
+    let root = ok(unique_dir("practice"));
     let (sender, events) = unbounded_channel();
     let listener = Listener::new(
         pool.clone(),
@@ -53,26 +61,27 @@ async fn harness() -> Harness {
 
 impl Harness {
     async fn post(&self, body: String) -> reqwest::StatusCode {
-        self.client
+        let sent = self
+            .client
             .post(format!("http://127.0.0.1:{}/", self.port))
             .header("content-type", "application/json")
             .body(body)
             .send()
-            .await
-            .unwrap()
-            .status()
+            .await;
+        ok(sent).status()
     }
 
     async fn next_event(&mut self) -> Received {
-        tokio::time::timeout(Duration::from_secs(5), self.events.recv())
-            .await
-            .expect("no event within 5 s")
-            .expect("channel closed")
+        let waited = tokio::time::timeout(Duration::from_secs(5), self.events.recv()).await;
+        match ok(waited) {
+            Some(event) => event,
+            None => panic!("channel closed"),
+        }
     }
 
     async fn next_folder(&mut self) -> Folder {
         match self.next_event().await {
-            Received::Folder(folder) => folder,
+            Received::Folder(folder) => *folder,
             other => panic!("expected a folder, got {other:?}"),
         }
     }
@@ -108,7 +117,7 @@ fn payload(url: &str, extra: &str) -> String {
 const URL_954G: &str = "https://codeforces.com/problemset/problem/954/G";
 
 fn read(path: &Path) -> String {
-    std::fs::read_to_string(path).unwrap()
+    ok(std::fs::read_to_string(path))
 }
 
 #[tokio::test]

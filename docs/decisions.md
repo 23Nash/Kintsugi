@@ -107,6 +107,8 @@ Record every choice the handoff left open, every departure from it, and every ne
 | `reqwest` 0.13.5 (core)                                | HTTP client for judge sync. `default-features = false` with `rustls-no-provider`, `gzip`, `http2`, `query`, `system-proxy`       |
 | `rustls` 0.23.46 (core, `ring` only)                   | TLS provider for reqwest. `ring`, Tauri's own choice, instead of aws-lc, which needs more toolchain on Windows (plan decision 9) |
 | `tokio` (core, `time` and `sync`)                      | Rate-limit sleeps and the limiter lock. Already in the tree through sqlx; tests add `test-util` for paused time                  |
+| `axum` 0.8.9 (core, `http1` and `tokio` only)          | Competitive Companion listener on 127.0.0.1: `POST /` with a body extractor and a 400 reply. Runs on the existing tokio runtime; no default features, so no JSON, form or query extractors |
+| `tokio` features `net` and `fs` (core)                 | `net` binds the listener socket; `fs` writes Solution folder files without blocking the runtime. `process` comes with the local runs step |
 
 - Removed `panic = "abort"` from the release profile (plan decision 4): a panic in a background task unwinds instead of killing the app, and the panic hook can log it.
 
