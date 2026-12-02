@@ -2,7 +2,10 @@
 import type {
   ApiError,
   Folder,
+  JdkStatus,
   ListenerStatus,
+  RunReport,
+  TestStatus,
   ZedStatus,
 } from "../../lib/api";
 
@@ -22,6 +25,10 @@ export type PracticeState =
       listener: ListenerStatus;
       /** The folder being opened in Zed, while the request is in flight. */
       opening: number | null;
+      /** The folder whose tests are running, while the request is in flight. */
+      running: number | null;
+      /** The latest Local run report per folder id, kept for this launch only. */
+      reports: Record<number, RunReport>;
       /** Why the last received problem got no folder, or why Zed did not open. */
       message: string | null;
     };
@@ -36,6 +43,13 @@ export type PracticeEvent =
   | { type: "openRequested" }
   | { type: "opened" }
   | { type: "openFailed"; error: ApiError }
+  | { type: "runRequested" }
+  | { type: "runFinished"; folderId: number; report: RunReport }
+  | { type: "runFailed"; error: ApiError }
+  /** A report pushed by `practice://run`; always newer than what is held. */
+  | { type: "reportReceived"; folderId: number; report: RunReport }
+  /** A report fetched with the folder; ignored when a newer one is held. */
+  | { type: "reportLoaded"; folderId: number; report: RunReport }
   | { type: "messageDismissed" };
 
 export const initialPracticeState: PracticeState = {
@@ -68,6 +82,8 @@ export function practiceReducer(
             selectedId: state.received?.id ?? folders[0]?.id ?? null,
             listener: event.listener,
             opening: null,
+            running: null,
+            reports: {},
             message: state.message,
           };
         }
@@ -107,6 +123,30 @@ export function practiceReducer(
           return { ...state, opening: null };
         case "openFailed":
           return { ...state, opening: null, message: event.error.message };
+        case "runRequested":
+          return state.selectedId === null || state.running !== null
+            ? state
+            : { ...state, running: state.selectedId, message: null };
+        case "runFinished":
+          return {
+            ...state,
+            running: null,
+            reports: { ...state.reports, [event.folderId]: event.report },
+          };
+        case "runFailed":
+          return { ...state, running: null, message: event.error.message };
+        case "reportReceived":
+          return {
+            ...state,
+            reports: { ...state.reports, [event.folderId]: event.report },
+          };
+        case "reportLoaded":
+          return event.folderId in state.reports
+            ? state
+            : {
+                ...state,
+                reports: { ...state.reports, [event.folderId]: event.report },
+              };
         case "messageDismissed":
           return { ...state, message: null };
         case "reload":
@@ -133,5 +173,41 @@ export function listenerText(listener: ListenerStatus): string {
       return `Port ${listener.port} in use. Another program holds it; pick a different port in Settings.`;
     case "stopped":
       return "Not listening";
+  }
+}
+
+/** One line for the JDK, for Settings. */
+export function jdkText(jdk: JdkStatus): string {
+  return jdk.found && jdk.version
+    ? `JDK ${jdk.version} found${jdk.path ? `: ${jdk.path}` : ""}`
+    : "No JDK 21 or newer found. Set JAVA_HOME, or add javac and java to PATH.";
+}
+
+export const TEST_STATUS_LABEL: Record<TestStatus, string> = {
+  pass: "Pass",
+  slow: "Slow",
+  fail: "Fail",
+  runtimeError: "Runtime error",
+  timeout: "Timeout",
+  noExpected: "No expected output",
+};
+
+/** The sentence announced in the live region when a report arrives. */
+export function reportSummary(report: RunReport): string {
+  switch (report.kind) {
+    case "compileError":
+      return "Compile error.";
+    case "runsDisabled":
+      return `Local runs are off: ${report.reason}.`;
+    case "results": {
+      const total = report.results.length;
+      if (total === 0) return "No tests found in the folder.";
+      const count = (status: TestStatus) =>
+        report.results.filter((r) => r.status === status).length;
+      const slow = count("slow");
+      return `${count("pass")} of ${total} ${total === 1 ? "test" : "tests"} passed${
+        slow > 0 ? `, ${slow} slow` : ""
+      }.`;
+    }
   }
 }

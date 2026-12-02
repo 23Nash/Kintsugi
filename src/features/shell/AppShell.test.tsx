@@ -59,6 +59,7 @@ beforeEach(() => {
     listener: { state: "listening", port: 1327 },
     solutionsRoot: "C:\\Solutions",
     zed: { found: true, path: "C:\\Zed\\zed.exe" },
+    jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
   });
 });
 

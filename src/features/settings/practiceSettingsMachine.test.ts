@@ -25,6 +25,7 @@ const practice: PracticeStatus = {
   listener: { state: "listening", port: 1327 },
   solutionsRoot: "C:\\Users\\me\\Documents\\Kintsugi Solutions",
   zed: { found: true, path: "C:\\Zed\\zed.exe" },
+  jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
 };
 
 function ready(): PracticeSettingsReady {

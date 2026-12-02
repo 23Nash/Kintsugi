@@ -1,11 +1,12 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { PracticePage } from "./PracticePage";
 import type { PracticeIncoming } from "./usePracticeEvents";
@@ -17,7 +18,18 @@ vi.mock("../../lib/api", async (importOriginal) => {
     listFolders: vi.fn(),
     practiceStatus: vi.fn(),
     openInZed: vi.fn(),
+    getFolder: vi.fn(),
+    runTests: vi.fn(),
+    onPracticeRun: vi.fn(),
   };
+});
+
+beforeEach(() => {
+  vi.mocked(api.getFolder).mockImplementation(async (id) => ({
+    folder: folder(id),
+    report: null,
+  }));
+  vi.mocked(api.onPracticeRun).mockResolvedValue(() => {});
 });
 
 afterEach(() => {
@@ -50,6 +62,7 @@ function status(listener: api.ListenerStatus): api.PracticeStatus {
     listener,
     solutionsRoot: "C:\\Solutions",
     zed: { found: true, path: "C:\\Zed\\zed.exe" },
+    jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
   };
 }
 
@@ -207,5 +220,123 @@ describe("PracticePage", () => {
       "disk gone",
     );
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  const failing: api.RunReport = {
+    kind: "results",
+    results: [
+      {
+        number: 1,
+        status: "pass",
+        input: "1",
+        expected: "1",
+        actual: "1",
+        stderr: "",
+        elapsedMs: 40,
+      },
+      {
+        number: 2,
+        status: "fail",
+        input: "5 6",
+        expected: "11",
+        actual: "12",
+        stderr: "warn: x",
+        elapsedMs: 60,
+      },
+    ],
+  };
+
+  async function renderReady(folders: api.Folder[]) {
+    vi.mocked(api.listFolders).mockResolvedValue(folders);
+    vi.mocked(api.practiceStatus).mockResolvedValue(
+      status({ state: "listening", port: 1327 }),
+    );
+    render(<PracticePage incoming={null} />);
+    await screen.findByRole("list", { name: "Solution folders" });
+  }
+
+  it("runs the tests and shows each result, the failed input, expected, actual and stderr", async () => {
+    vi.mocked(api.runTests).mockResolvedValue(failing);
+    await renderReady([folder(1)]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
+
+    expect(await screen.findByText("Test 2")).toBeTruthy();
+    expect(api.runTests).toHaveBeenCalledWith(1);
+    expect(screen.getByText("Test 1")).toBeTruthy();
+    expect(screen.getByText("5 6")).toBeTruthy();
+    expect(screen.getByText("11")).toBeTruthy();
+    expect(screen.getByText("12")).toBeTruthy();
+    expect(screen.getByText("warn: x")).toBeTruthy();
+    expect(screen.getByText("Fail")).toBeTruthy();
+    expect(screen.getByText("Pass")).toBeTruthy();
+    expect(document.querySelector("[aria-live]")?.textContent).toBe(
+      "1 of 2 tests passed.",
+    );
+  });
+
+  it("shows the compiler output on a compile error", async () => {
+    vi.mocked(api.runTests).mockResolvedValue({
+      kind: "compileError",
+      output: "Main.java:3: error: ';' expected",
+    });
+    await renderReady([folder(1)]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
+
+    expect(await screen.findByText(/';' expected/)).toBeTruthy();
+    expect(document.querySelector("[aria-live]")?.textContent).toBe(
+      "Compile error.",
+    );
+  });
+
+  it("shows a missing JDK as a message", async () => {
+    vi.mocked(api.runTests).mockRejectedValue({
+      kind: "toolMissing",
+      message: "No JDK 21 or newer was found.",
+    });
+    await renderReady([folder(1)]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Run tests" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "No JDK 21 or newer was found.",
+    );
+  });
+
+  it("turns Run tests off for a folder whose runs are off", async () => {
+    await renderReady([
+      folder(1, {
+        interactive: true,
+        runsOffReason: "this problem is interactive",
+      }),
+    ]);
+
+    expect(
+      (screen.getByRole("button", { name: "Run tests" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(screen.getByText(/this problem is interactive/)).toBeTruthy();
+    expect(api.runTests).not.toHaveBeenCalled();
+  });
+
+  it("loads the kept report for the selected folder and takes pushed reports", async () => {
+    vi.mocked(api.getFolder).mockResolvedValue({
+      folder: folder(1),
+      report: failing,
+    });
+    let push: (r: api.FolderReport) => void = () => {};
+    vi.mocked(api.onPracticeRun).mockImplementation(async (handler) => {
+      push = handler;
+      return () => {};
+    });
+    await renderReady([folder(1)]);
+
+    expect(await screen.findByText("Test 2")).toBeTruthy();
+
+    act(() =>
+      push({ folderId: 1, report: { kind: "compileError", output: "boom" } }),
+    );
+    expect(await screen.findByText("boom")).toBeTruthy();
   });
 });
