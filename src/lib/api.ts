@@ -171,6 +171,8 @@ export type Suggestion = {
   name: string;
   rating: number;
   solvedCount: number;
+  /** The problem's page on its judge. */
+  url: string;
   /** A Solution folder exists for it. */
   started: boolean;
 };

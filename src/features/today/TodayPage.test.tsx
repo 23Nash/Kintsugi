@@ -219,6 +219,7 @@ describe("TodayPage", () => {
       name: "Watermelon",
       rating: 800,
       solvedCount: 1234567,
+      url: "https://codeforces.com/problemset/problem/4/A",
       started: false,
     };
 

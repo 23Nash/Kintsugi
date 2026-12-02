@@ -184,6 +184,7 @@ describe("actOnSelected", () => {
       name: "Watermelon",
       rating: 800,
       solvedCount: 5,
+      url: "https://codeforces.com/problemset/problem/9/A",
       started: false,
     };
     const withSuggestion = todayReducer(initialTodayState, {
