@@ -125,6 +125,9 @@ describe("SettingsPage", () => {
       "Track failures since",
     )) as HTMLInputElement;
     expect(input.value).toBe("2026-11-30");
+    expect(
+      screen.getByText(/Default: 30 days before you added your first handle/),
+    ).toBeTruthy();
     const reset = screen.getByRole("button", { name: "Reset" });
     expect((reset as HTMLButtonElement).disabled).toBe(true);
     expect(

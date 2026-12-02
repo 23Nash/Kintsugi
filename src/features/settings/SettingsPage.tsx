@@ -342,7 +342,7 @@ export function SettingsPage({
               error={tracking.error ? tracking.error.message : undefined}
               help={
                 tracking.settings.trackFailuresSince === null
-                  ? "Default: the day you added your first handle. Older failures stay in Problems but are not reviewed."
+                  ? "Default: 30 days before you added your first handle. Older failures stay in Problems but are not reviewed."
                   : "Older failures stay in Problems but are not reviewed."
               }
             />
