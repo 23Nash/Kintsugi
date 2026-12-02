@@ -97,6 +97,8 @@ export type SyncStatus = {
   inserted: number;
   lastFinishedAt: string | null;
   errors: string[];
+  /** Problems that did not fail a sync, such as a failed catalogue refresh. */
+  warnings: string[];
 };
 
 export type StartSync = { alreadyRunning: boolean };

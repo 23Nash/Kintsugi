@@ -34,6 +34,7 @@ beforeEach(() => {
     inserted: 0,
     lastFinishedAt: null,
     errors: [],
+    warnings: [],
   });
   vi.mocked(api.todayQueue).mockResolvedValue({
     items: [],

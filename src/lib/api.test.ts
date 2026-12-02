@@ -123,6 +123,7 @@ describe("command wrappers", () => {
       inserted: 4,
       lastFinishedAt: null,
       errors: [],
+      warnings: [],
     };
     callback({ event: "sync://status", id: 1, payload: status });
 

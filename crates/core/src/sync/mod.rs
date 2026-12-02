@@ -10,6 +10,7 @@
 pub mod codeforces;
 pub mod http;
 pub mod limiter;
+pub mod problemset;
 
 use serde::Serialize;
 
