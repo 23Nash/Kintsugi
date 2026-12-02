@@ -16,8 +16,8 @@ pub struct Settings {
     pub session_gap_secs: i64,
     /// The owner's chosen "track failures since" date (ISO UTC); `None` uses the default.
     pub track_failures_since: Option<String>,
-    /// The date in force: the chosen one, else the start of the UTC day the first
-    /// account was added. `None` while there is no account, meaning no cutoff.
+    /// The date in force: the chosen one, else 30 days before the start of the UTC day
+    /// the first account was added. `None` while there is no account, meaning no cutoff.
     pub effective_track_failures_since: Option<String>,
 }
 
@@ -33,7 +33,7 @@ pub async fn track_failures_cutoff(pool: &Pool) -> Result<Option<i64>> {
     let first: Option<i64> = sqlx::query_scalar("SELECT unixepoch(MIN(created_at)) FROM accounts")
         .fetch_one(pool)
         .await?;
-    Ok(first.map(start_of_utc_day))
+    Ok(first.map(|t| start_of_utc_day(t) - 30 * 86_400))
 }
 
 pub async fn get_settings(pool: &Pool) -> Result<Settings> {

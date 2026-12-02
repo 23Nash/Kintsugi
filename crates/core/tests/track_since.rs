@@ -48,10 +48,11 @@ async fn seeded() -> tracker_core::Result<Pool> {
     Ok(pool)
 }
 
-/// The first handle was added on 2023-11-10 at 05:00 UTC.
+/// The first handle was added on 2023-12-10 at 05:00 UTC: the default cutoff is
+/// 2023-11-10 00:00 UTC, 30 days before.
 async fn with_first_handle(pool: &Pool) -> tracker_core::Result<()> {
     add_account(pool, "codeforces", "tourist").await?;
-    sqlx::query("UPDATE accounts SET created_at = '2023-11-10T05:00:00.000Z'")
+    sqlx::query("UPDATE accounts SET created_at = '2023-12-10T05:00:00.000Z'")
         .execute(pool)
         .await?;
     Ok(())
@@ -152,7 +153,7 @@ async fn owner_actions_before_the_cutoff_still_count() {
 }
 
 #[tokio::test]
-async fn the_date_defaults_to_the_first_handle_day_and_validates() {
+async fn the_date_defaults_to_30_days_before_the_first_handle_and_validates() {
     let pool = open_in_memory().await.unwrap();
     assert_eq!(
         get_settings(&pool)
@@ -171,7 +172,7 @@ async fn the_date_defaults_to_the_first_handle_day_and_validates() {
     assert_eq!(s.track_failures_since, None);
     assert_eq!(
         s.effective_track_failures_since.as_deref(),
-        Some("2026-12-01T00:00:00.000Z")
+        Some("2026-11-01T00:00:00.000Z")
     );
 
     let s = set_track_failures_since(&pool, Some("2026-06-15"))
@@ -191,6 +192,37 @@ async fn the_date_defaults_to_the_first_handle_day_and_validates() {
     assert_eq!(s.track_failures_since, None);
     assert_eq!(
         s.effective_track_failures_since.as_deref(),
-        Some("2026-12-01T00:00:00.000Z")
+        Some("2026-11-01T00:00:00.000Z")
+    );
+}
+
+#[tokio::test]
+async fn default_cutoff_counts_failures_29_days_before_the_first_handle_not_31() {
+    let pool = open_in_memory().await.unwrap();
+    add_account(&pool, "codeforces", "tourist").await.unwrap();
+    // Handle added 2023-11-14 00:00 UTC (a day start); cutoff 2023-10-15.
+    sqlx::query("UPDATE accounts SET created_at = '2023-11-14T00:00:00.000Z'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let handle_day = 1_699_920_000;
+    import_submissions(
+        &pool,
+        "codeforces",
+        &[
+            sub(1, "1/B", Verdict::Wrong, handle_day - 29 * DAY),
+            sub(2, "1/C", Verdict::Wrong, handle_day - 31 * DAY),
+        ],
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        status_of(&pool, "1/B").await.unwrap(),
+        ProblemStatus::Broken
+    );
+    assert_eq!(
+        status_of(&pool, "1/C").await.unwrap(),
+        ProblemStatus::Attempted
     );
 }
