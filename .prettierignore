@@ -7,3 +7,4 @@ src-tauri/gen
 # Vendored from mattpocock/skills (skills-lock.json); formatted upstream.
 .claude/skills/*
 !.claude/skills/orchestrate
+!.claude/skills/kintsugi-prototype

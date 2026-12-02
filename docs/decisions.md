@@ -123,6 +123,7 @@ Record every choice the handoff left open, every departure from it, and every ne
 ## Agent skills
 
 - `.claude/skills/` vendors mattpocock/skills (MIT, pinned in `skills-lock.json`), so cloud sessions get `/retro` and `tdd` from the clone instead of a plugin. Prettier skips the vendored folders, which keep upstream formatting; `orchestrate` is ours and stays checked.
+- `kintsugi-prototype` is ours, adapted from the vendored `prototype`, which stays unmodified and pinned in `skills-lock.json`. Prettier checks ours. It serves every variant from one Vite folder with a mocked backend, keeps the code on a `prototype/<name>` branch in a worktree, and ends at the verdict, because tickets build the winner. Port upstream changes by hand.
 
 ## Deferred
 
