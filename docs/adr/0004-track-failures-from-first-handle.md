@@ -15,3 +15,4 @@ The owner decided on 2026-12-01 that failures from before they started using Kin
 
 - The migration only adds a nullable column; existing rows are untouched.
 - Removing every handle removes the default cutoff, so old failures count again until a handle is added.
+- The default cutoff is superseded by [ADR 0006](0006-review-rules-for-a-beginner.md): it now starts 30 days earlier.

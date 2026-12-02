@@ -1,0 +1,55 @@
+/* PROTOTYPE host. The bar is deliberately off-palette, so it never reads as
+   part of the design under review. */
+
+.proto {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+}
+
+.proto__stage {
+  display: grid;
+  overflow: auto;
+  padding: 16px;
+  background: #777;
+}
+
+/* size=window and size=min set an inline width and height; size=full fills. */
+.proto__frame {
+  place-self: safe center;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.proto__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 16px;
+  color: #fff;
+  background: #51127a;
+}
+
+.proto__bar button,
+.proto__bar select {
+  padding: 0 8px;
+  color: #000;
+  background: #fff;
+}
+
+.proto__bar button[aria-pressed="true"] {
+  font-weight: bold;
+  background: #ffd400;
+}
+
+.proto__unknown {
+  padding: 0 8px;
+  color: #000;
+  background: #ffd400;
+}
+
+.proto__question {
+  flex: 1 1 240px;
+}

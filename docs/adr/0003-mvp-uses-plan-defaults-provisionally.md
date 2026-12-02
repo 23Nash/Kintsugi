@@ -31,3 +31,4 @@ Schema questions: only Codeforces and AtCoder are seeded as judges. Manual attem
 - When the owner answers a decision, a new ADR supersedes the matching row here.
 
 - Partly superseded by [ADR 0004](0004-track-failures-from-first-handle.md): failures before the first handle was added are history, not reviews.
+- Row 1 superseded by [ADR 0006](0006-review-rules-for-a-beginner.md): gold needs 48 hours, not 36.

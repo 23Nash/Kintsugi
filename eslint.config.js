@@ -6,7 +6,14 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", "target", "src-tauri", "node_modules"]),
+  globalIgnores([
+    "dist",
+    "target",
+    "src-tauri",
+    "node_modules",
+    // Linked worktrees lint themselves.
+    ".claude/worktrees",
+  ]),
   {
     files: ["**/*.{ts,tsx,js}"],
     extends: [
