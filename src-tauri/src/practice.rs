@@ -7,7 +7,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tracker_core::Pool;
 use tracker_core::practice::{
-    JdkStatus, Listener, ListenerStatus, Received, Reports, locate_zed, open_in_zed,
+    Folder, FolderReport, JdkStatus, JdkToolchain, Listener, ListenerStatus, Received, Reports,
+    RunFn, RunReport, Watcher, locate_zed, open_in_zed,
 };
 
 /// A Solution folder was created or reused. Payload: the folder.
@@ -30,7 +31,9 @@ pub struct PracticeState {
     listener: Option<Arc<Listener>>,
     default_root: PathBuf,
     cache_dir: PathBuf,
-    reports: Reports,
+    reports: Arc<Reports>,
+    /// Watches the folders received or opened since launch for saves.
+    watcher: Option<Arc<Watcher>>,
 }
 
 /// What the Practice screen and Settings show about the listener.
@@ -70,7 +73,8 @@ impl PracticeState {
             listener: None,
             default_root,
             cache_dir,
-            reports: Reports::default(),
+            reports: Arc::default(),
+            watcher: None,
         }
     }
 
@@ -82,18 +86,28 @@ impl PracticeState {
         cache_dir: PathBuf,
         port: u16,
     ) -> Self {
-        let listener = Arc::new(Listener::new(
-            pool,
-            default_root.clone(),
-            Arc::new(move |received| forward(&app, received)),
-        ));
+        let reports = Arc::new(Reports::default());
+        let watcher = build_watcher(&app, &reports, &cache_dir);
+        let on_received = {
+            let watcher = watcher.clone();
+            Arc::new(move |received| forward(&app, watcher.as_deref(), received))
+        };
+        let listener = Arc::new(Listener::new(pool, default_root.clone(), on_received));
         listener.start(port).await;
         log::info!("Companion listener: {:?}", listener.status());
         Self {
             listener: Some(listener),
             default_root,
             cache_dir,
-            reports: Reports::default(),
+            reports,
+            watcher,
+        }
+    }
+
+    /// Watches a folder for saves of its source file.
+    pub fn watch(&self, folder: &Folder) {
+        if let Some(watcher) = &self.watcher {
+            watch_logged(watcher, folder);
         }
     }
 
@@ -126,8 +140,73 @@ impl PracticeState {
     }
 }
 
+fn watch_logged(watcher: &Watcher, folder: &Folder) {
+    if let Err(error) = watcher.watch(folder) {
+        log::warn!("cannot watch {}: {error}", folder.path);
+    }
+}
+
+/// Compiles the folder and runs every Sample test, keeps the report and emits
+/// `practice://run`. Never writes to the database. A missing JDK is an error.
+pub async fn run_and_emit(
+    app: &AppHandle,
+    reports: &Reports,
+    cache_dir: &Path,
+    folder: &Folder,
+) -> tracker_core::Result<RunReport> {
+    let report = match RunReport::disabled_for(folder) {
+        Some(disabled) => disabled,
+        None => {
+            let toolchain = tauri::async_runtime::spawn_blocking(JdkToolchain::locate)
+                .await
+                .map_err(|e| tracker_core::Error::Io(std::io::Error::other(e.to_string())))??;
+            let build = tracker_core::practice::build_dir(cache_dir, folder.id);
+            tracker_core::practice::run_folder(folder, &toolchain, &build).await?
+        }
+    };
+    reports.set(folder.id, report.clone());
+    let _ = app.emit(
+        RUN_EVENT,
+        FolderReport {
+            folder_id: folder.id,
+            report: report.clone(),
+        },
+    );
+    Ok(report)
+}
+
+/// The watcher whose saves run a folder's tests. `None` if it cannot start.
+fn build_watcher(
+    app: &AppHandle,
+    reports: &Arc<Reports>,
+    cache_dir: &Path,
+) -> Option<Arc<Watcher>> {
+    let run: RunFn = {
+        let app = app.clone();
+        let reports = Arc::clone(reports);
+        let cache_dir = cache_dir.to_path_buf();
+        Arc::new(move |folder: Folder| {
+            let app = app.clone();
+            let reports = Arc::clone(&reports);
+            let cache_dir = cache_dir.clone();
+            Box::pin(async move {
+                if let Err(error) = run_and_emit(&app, &reports, &cache_dir, &folder).await {
+                    log::warn!("run on save failed for {}: {error}", folder.path);
+                }
+            })
+        })
+    };
+    match Watcher::new(run) {
+        Ok(watcher) => Some(Arc::new(watcher)),
+        Err(error) => {
+            log::error!("cannot start the file watcher: {error}");
+            None
+        }
+    }
+}
+
 /// Turns what the listener received into logs and events.
-fn forward(app: &AppHandle, received: Received) {
+fn forward(app: &AppHandle, watcher: Option<&Watcher>, received: Received) {
     match received {
         Received::Folder {
             folder,
@@ -139,6 +218,9 @@ fn forward(app: &AppHandle, received: Received) {
             {
                 log::warn!("cannot open Zed: {error}");
                 let _ = app.emit(REJECTED_EVENT, error.to_string());
+            }
+            if let Some(watcher) = watcher {
+                watch_logged(watcher, &folder);
             }
             let _ = app.emit(RECEIVED_EVENT, folder);
         }

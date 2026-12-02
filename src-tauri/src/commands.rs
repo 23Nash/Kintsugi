@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
-use tracker_core::practice::{Folder, FolderReport, JdkStatus, JdkToolchain, RunReport};
+use tracker_core::practice::{Folder, JdkStatus, RunReport};
 use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
 use tracker_core::sync::codeforces::{self, Codeforces};
@@ -13,7 +13,7 @@ use tracker_core::sync::http::ReqwestFetcher;
 use tracker_core::{Health, Pool};
 
 use crate::error::CommandError;
-use crate::practice::{PracticeState, PracticeStatus, RUN_EVENT, ZedStatus};
+use crate::practice::{PracticeState, PracticeStatus, ZedStatus, run_and_emit};
 use crate::state::{DbState, Judges};
 use crate::sync::{STATUS_EVENT, StartSync, SyncSlot, SyncStatus};
 
@@ -250,36 +250,21 @@ pub async fn run_tests(
     folder_id: i64,
 ) -> Result<RunReport, CommandError> {
     let folder = tracker_core::practice::folder_by_id(db.pool()?, folder_id).await?;
-    let report = match RunReport::disabled_for(&folder) {
-        Some(disabled) => disabled,
-        None => {
-            let toolchain = tauri::async_runtime::spawn_blocking(JdkToolchain::locate)
-                .await
-                .map_err(|e| tracker_core::Error::Io(std::io::Error::other(e.to_string())))??;
-            let build = tracker_core::practice::build_dir(practice.cache_dir(), folder.id);
-            tracker_core::practice::run_folder(&folder, &toolchain, &build).await?
-        }
-    };
-    practice.reports().set(folder.id, report.clone());
-    let _ = app.emit(
-        RUN_EVENT,
-        FolderReport {
-            folder_id: folder.id,
-            report: report.clone(),
-        },
-    );
-    Ok(report)
+    Ok(run_and_emit(&app, practice.reports(), practice.cache_dir(), &folder).await?)
 }
 
 /// Opens a Solution folder and its source file in Zed, and returns at once.
 /// A missing Zed is a `toolMissing` error.
 #[tauri::command]
-pub async fn open_in_zed(db: State<'_, DbState>, folder_id: i64) -> Result<(), CommandError> {
+pub async fn open_in_zed(
+    db: State<'_, DbState>,
+    practice: State<'_, PracticeState>,
+    folder_id: i64,
+) -> Result<(), CommandError> {
     let folder = tracker_core::practice::folder_by_id(db.pool()?, folder_id).await?;
-    Ok(tracker_core::practice::open_in_zed(
-        std::path::Path::new(&folder.path),
-        &folder.source_file,
-    )?)
+    tracker_core::practice::open_in_zed(std::path::Path::new(&folder.path), &folder.source_file)?;
+    practice.watch(&folder);
+    Ok(())
 }
 
 /// Opens a problem's page in the browser. The URL is built from the judge's
