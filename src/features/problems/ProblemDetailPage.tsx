@@ -1,6 +1,7 @@
 import { useEffect, useReducer } from "react";
 import {
   getProblem,
+  openInZed,
   recordAction,
   toApiError,
   type ActionRow,
@@ -132,6 +133,27 @@ export function ProblemDetailPage({
     };
   }, [acting, problemId]);
 
+  const zedFolderId =
+    state.status === "ready" && state.openingZed
+      ? (state.detail.folder?.id ?? null)
+      : null;
+  useEffect(() => {
+    if (zedFolderId === null) return;
+    let cancelled = false;
+    openInZed(zedFolderId).then(
+      () => {
+        if (!cancelled) dispatch({ type: "zedOpened" });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "zedFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [zedFolderId]);
+
   const problem = state.status === "ready" ? state.detail.problem : null;
   const submissions = state.status === "ready" ? state.detail.submissions : [];
   const actions = state.status === "ready" ? state.detail.actions : [];
@@ -192,6 +214,14 @@ export function ProblemDetailPage({
             </p>
           )}
           <div className="problem-detail__actions">
+            {state.detail.folder && (
+              <Button
+                disabled={state.openingZed}
+                onClick={() => dispatch({ type: "zedRequested" })}
+              >
+                Open in Zed
+              </Button>
+            )}
             {problem.status === "retired" ? (
               <Button
                 disabled={state.acting !== null}

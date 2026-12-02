@@ -39,6 +39,7 @@ const defaults: api.Settings = {
 const listening: api.PracticeStatus = {
   listener: { state: "listening", port: 1327 },
   solutionsRoot: "C:\\Users\\me\\Documents\\Kintsugi Solutions",
+  zed: { found: true, path: "C:\\Zed\\zed.exe" },
 };
 
 const tourist: api.Account = {
@@ -332,6 +333,26 @@ describe("SettingsPage", () => {
 
     expect(await screen.findByText("Listening on 127.0.0.1:1400")).toBeTruthy();
     expect(api.setListenerPort).toHaveBeenCalledWith(1400);
+  });
+
+  it("shows where Zed was found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    expect(await screen.findByText("Zed found: C:\\Zed\\zed.exe")).toBeTruthy();
+  });
+
+  it("says when Zed is not found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      zed: { found: false, path: null },
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    expect((await screen.findByText(/Zed not found/)).textContent).toContain(
+      "Install Zed",
+    );
   });
 
   it("saves a solutions folder and resets it to the default", async () => {

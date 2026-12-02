@@ -17,7 +17,7 @@ import { Card } from "../../ui/Card/Card";
 import { Input } from "../../ui/Input/Input";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { HealthCard } from "../health/HealthCard";
-import { listenerText } from "../practice/practiceMachine";
+import { listenerText, zedText } from "../practice/practiceMachine";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
 import { capReducer, initialCapState } from "./capMachine";
 import {
@@ -522,6 +522,9 @@ export function SettingsPage({
             </form>
             <p className="settings-page__muted">
               {listenerText(practice.practice.listener)}
+            </p>
+            <p className="settings-page__muted">
+              {zedText(practice.practice.zed)}
             </p>
             {practice.error && practice.error.field === null && (
               <p role="alert" className="settings-page__error">

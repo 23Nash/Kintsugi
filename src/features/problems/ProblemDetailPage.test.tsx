@@ -1,11 +1,22 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { ProblemDetailPage } from "./ProblemDetailPage";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
-  return { ...actual, getProblem: vi.fn(), recordAction: vi.fn() };
+  return {
+    ...actual,
+    getProblem: vi.fn(),
+    recordAction: vi.fn(),
+    openInZed: vi.fn(),
+  };
 });
 
 afterEach(() => {
@@ -63,6 +74,7 @@ describe("ProblemDetailPage", () => {
         submission({ id: 1, verdict: "time", language: null }),
       ],
       actions: [],
+      folder: null,
     });
     open();
 
@@ -83,17 +95,79 @@ describe("ProblemDetailPage", () => {
     expect(rows[2].textContent).toContain("Time limit");
   });
 
+  it("offers Open in Zed only when a Solution folder exists", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+      actions: [],
+      folder: null,
+    });
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("button", { name: "Open in Zed" })).toBeNull();
+  });
+
+  it("opens the Solution folder in Zed, and shows toolMissing", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+      actions: [],
+      folder: {
+        id: 4,
+        judge: "codeforces",
+        externalId: "1950/C",
+        name: "Clock Conversion",
+        url: "https://codeforces.com/contest/1950/problem/C",
+        path: "C:\\Solutions\\codeforces\\1950C",
+        sourceFile: "Main.java",
+        timeLimitMs: null,
+        memoryLimitMb: null,
+        interactive: false,
+        inputKind: "stdin",
+        outputKind: "stdout",
+        runsOffReason: null,
+        createdAt: "2026-12-02T10:00:00.000Z",
+      },
+    });
+    vi.mocked(api.openInZed).mockResolvedValueOnce(undefined);
+    open();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open in Zed" }));
+    await waitFor(() => expect(api.openInZed).toHaveBeenCalledWith(4));
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    vi.mocked(api.openInZed).mockRejectedValueOnce({
+      kind: "toolMissing",
+      message: "Zed was not found. Install Zed, or add its folder to PATH.",
+    });
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Open in Zed",
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open in Zed" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Zed was not found",
+    );
+  });
+
   it("skips a problem and refreshes the detail", async () => {
     vi.mocked(api.getProblem)
       .mockResolvedValueOnce({
         problem: summary({}),
         submissions: [],
         actions: [],
+        folder: null,
       })
       .mockResolvedValueOnce({
         problem: summary({ status: "retired" }),
         submissions: [],
         actions: [],
+        folder: null,
       });
     vi.mocked(api.recordAction).mockResolvedValue(undefined);
     open();
@@ -110,6 +184,7 @@ describe("ProblemDetailPage", () => {
       problem: summary({}),
       submissions: [],
       actions: [],
+      folder: null,
     });
     vi.mocked(api.recordAction).mockRejectedValue({
       kind: "database",
@@ -134,6 +209,7 @@ describe("ProblemDetailPage", () => {
         submission({ id: 1 }),
       ],
       actions: [],
+      folder: null,
     });
     open();
 
@@ -147,11 +223,13 @@ describe("ProblemDetailPage", () => {
         problem: summary({ status: "retired" }),
         submissions: [],
         actions: [],
+        folder: null,
       })
       .mockResolvedValueOnce({
         problem: summary({}),
         submissions: [],
         actions: [],
+        folder: null,
       });
     vi.mocked(api.recordAction).mockResolvedValue(undefined);
     open();
@@ -179,10 +257,12 @@ describe("ProblemDetailPage", () => {
         problem: summary({}),
         submissions: [],
         actions: [],
+        folder: null,
       })
       .mockResolvedValueOnce({
         problem: summary({}),
         submissions: [],
+        folder: null,
         actions: [
           {
             kind: "failed",
@@ -212,6 +292,7 @@ describe("ProblemDetailPage", () => {
       problem: summary({}),
       submissions: [],
       actions: [],
+      folder: null,
     });
     open();
 
@@ -230,6 +311,7 @@ describe("ProblemDetailPage", () => {
     vi.mocked(api.getProblem).mockResolvedValue({
       problem: summary({}),
       submissions: [],
+      folder: null,
       actions: [
         {
           kind: "failed",
@@ -251,6 +333,7 @@ describe("ProblemDetailPage", () => {
       problem: summary({}),
       submissions: [],
       actions: [],
+      folder: null,
     });
     const onBack = vi.fn();
     open(onBack);

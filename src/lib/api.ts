@@ -160,6 +160,8 @@ export type ProblemDetail = {
   submissions: SubmissionRow[];
   /** The owner's own actions, newest first. */
   actions: ActionRow[];
+  /** The Solution folder for this problem, when the owner started one. */
+  folder: Folder | null;
 };
 
 export type TodayQueue = {
@@ -271,7 +273,22 @@ export type PracticeStatus = {
   listener: ListenerStatus;
   /** The folder root in force: the chosen one, else the default. */
   solutionsRoot: string;
+  zed: ZedStatus;
 };
+
+/** Whether Zed was found on PATH or in its default install folder. */
+export type ZedStatus = {
+  found: boolean;
+  path: string | null;
+};
+
+/**
+ * Opens the folder and its source file in Zed and returns at once. Rejects
+ * with `toolMissing` when Zed is not installed.
+ */
+export function openInZed(folderId: number): Promise<void> {
+  return call<void>("open_in_zed", { folderId });
+}
 
 export function practiceStatus(): Promise<PracticeStatus> {
   return call<PracticeStatus>("practice_status");
