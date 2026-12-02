@@ -3,6 +3,7 @@ import type { Folder } from "../../lib/api";
 import {
   initialPracticeState,
   listenerText,
+  zedText,
   practiceReducer,
   type PracticeState,
 } from "./practiceMachine";
@@ -34,6 +35,7 @@ function ready(folders: Folder[], selectedId: number | null): PracticeState {
     folders,
     selectedId,
     listener: listening,
+    opening: null,
     message: null,
   };
 }
@@ -93,6 +95,23 @@ describe("practiceReducer", () => {
     ).toMatchObject({ message: null });
   });
 
+  it("opens the selected folder in Zed once, and shows why it failed", () => {
+    const state = ready([folder(2), folder(1)], 2);
+    const opening = practiceReducer(state, { type: "openRequested" });
+    expect(opening).toMatchObject({ opening: 2 });
+    expect(practiceReducer(opening, { type: "openRequested" })).toBe(opening);
+    expect(practiceReducer(opening, { type: "opened" })).toEqual(state);
+    expect(
+      practiceReducer(opening, {
+        type: "openFailed",
+        error: { kind: "toolMissing", message: "Zed was not found." },
+      }),
+    ).toMatchObject({ opening: null, message: "Zed was not found." });
+    expect(
+      practiceReducer(ready([], null), { type: "openRequested" }),
+    ).toMatchObject({ opening: null });
+  });
+
   it("ignores a selection of an unknown folder", () => {
     const state = ready([folder(1)], 1);
     expect(practiceReducer(state, { type: "selected", id: 9 })).toBe(state);
@@ -105,6 +124,15 @@ describe("practiceReducer", () => {
     });
     expect(failed.status).toBe("failed");
     expect(practiceReducer(failed, { type: "reload" }).status).toBe("loading");
+  });
+});
+
+describe("zedText", () => {
+  it("shows the path, or what to install", () => {
+    expect(zedText({ found: true, path: "C:\\Zed\\zed.exe" })).toBe(
+      "Zed found: C:\\Zed\\zed.exe",
+    );
+    expect(zedText({ found: false, path: null })).toContain("Install Zed");
   });
 });
 

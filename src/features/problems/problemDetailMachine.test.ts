@@ -10,6 +10,7 @@ const detail = {
   problem: { id: 1 },
   submissions: [],
   actions: [],
+  folder: null,
 } as unknown as ProblemDetail;
 
 const ready: DetailState = {
@@ -17,6 +18,7 @@ const ready: DetailState = {
   detail,
   acting: null,
   confirmingEditorial: false,
+  openingZed: false,
   notice: null,
   actionError: null,
 };
@@ -41,6 +43,24 @@ describe("detailReducer", () => {
         error: { kind: "database", message: "x" },
       }).status,
     ).toBe("failed");
+  });
+
+  it("opens Zed only when the problem has a folder, and keeps the error", () => {
+    expect(detailReducer(ready, { type: "zedRequested" })).toBe(ready);
+
+    const withFolder: DetailState = {
+      ...ready,
+      detail: { ...detail, folder: { id: 4 } } as unknown as ProblemDetail,
+    };
+    const opening = detailReducer(withFolder, { type: "zedRequested" });
+    expect(opening).toEqual({ ...withFolder, openingZed: true });
+    expect(detailReducer(opening, { type: "zedRequested" })).toBe(opening);
+    expect(detailReducer(opening, { type: "zedOpened" })).toEqual(withFolder);
+    const error = { kind: "toolMissing", message: "no zed" } as const;
+    expect(detailReducer(opening, { type: "zedFailed", error })).toEqual({
+      ...withFolder,
+      actionError: error,
+    });
   });
 
   it("acts once, then reloads the detail", () => {

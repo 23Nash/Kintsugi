@@ -64,6 +64,7 @@ pub fn run() {
             commands::record_action,
             commands::practice_status,
             commands::list_folders,
+            commands::open_in_zed,
             commands::set_solutions_root,
             commands::set_listener_port,
         ])

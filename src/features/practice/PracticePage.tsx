@@ -1,5 +1,10 @@
 import { useEffect, useReducer } from "react";
-import { listFolders, practiceStatus, toApiError } from "../../lib/api";
+import {
+  listFolders,
+  openInZed,
+  practiceStatus,
+  toApiError,
+} from "../../lib/api";
 import { Button } from "../../ui/Button/Button";
 import { Card } from "../../ui/Card/Card";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
@@ -37,6 +42,24 @@ export function PracticePage({ incoming }: PracticePageProps) {
       cancelled = true;
     };
   }, [state.status]);
+
+  const opening = state.status === "ready" ? state.opening : null;
+  useEffect(() => {
+    if (opening === null) return;
+    let cancelled = false;
+    openInZed(opening).then(
+      () => {
+        if (!cancelled) dispatch({ type: "opened" });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "openFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [opening]);
 
   useEffect(() => {
     if (!incoming) return;
@@ -127,6 +150,14 @@ export function PracticePage({ incoming }: PracticePageProps) {
             </ul>
             {selected && (
               <Card title={selected.name} className="practice-page__detail">
+                <div className="practice-page__actions">
+                  <Button
+                    disabled={state.opening !== null}
+                    onClick={() => dispatch({ type: "openRequested" })}
+                  >
+                    Open in Zed
+                  </Button>
+                </div>
                 <dl className="practice-page__facts">
                   <dt>Judge</dt>
                   <dd>

@@ -374,3 +374,24 @@ async fn the_detail_lists_owner_actions_newest_first_with_the_editorial_apart() 
         ]
     );
 }
+
+#[tokio::test]
+async fn problem_detail_carries_the_solution_folder_only_when_one_exists() {
+    let pool = open_in_memory().await.unwrap();
+    import_submissions(&pool, "codeforces", &[sub(1, "1/A", Verdict::Wrong, T0)])
+        .await
+        .unwrap();
+    let id = id_of(&pool, "1/A").await.unwrap();
+    assert_eq!(get_problem(&pool, id).await.unwrap().folder, None);
+
+    sqlx::query(
+        "INSERT INTO solution_folders (judge, external_id, name, url, path, source_file)
+         VALUES ('codeforces', '1/A', 'A', 'u', 'sol/1A', 'Main.java')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let folder = get_problem(&pool, id).await.unwrap().folder.unwrap();
+    assert_eq!(folder.path, "sol/1A");
+    assert_eq!(folder.source_file, "Main.java");
+}

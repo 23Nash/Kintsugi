@@ -10,6 +10,8 @@ export type DetailState =
       acting: OwnerAction | null;
       /** The inline "I read the editorial" confirm is open. */
       confirmingEditorial: boolean;
+      /** Zed is being asked to open this problem's Solution folder. */
+      openingZed: boolean;
       notice: string | null;
       /** The last action failure, shown beside the detail. */
       actionError: ApiError | null;
@@ -24,6 +26,9 @@ export type DetailEvent =
   | { type: "editorialAsked" }
   | { type: "editorialCancelled" }
   | { type: "actRequested"; action: OwnerAction }
+  | { type: "zedRequested" }
+  | { type: "zedOpened" }
+  | { type: "zedFailed"; error: ApiError }
   | { type: "acted" }
   | { type: "actFailed"; error: ApiError };
 
@@ -49,6 +54,7 @@ export function detailReducer(
             detail: event.detail,
             acting: null,
             confirmingEditorial: false,
+            openingZed: false,
             notice: state.notice,
             actionError: null,
           }
@@ -75,6 +81,18 @@ export function detailReducer(
             notice: null,
             actionError: null,
           }
+        : state;
+    case "zedRequested":
+      return state.status === "ready" &&
+        state.detail.folder !== null &&
+        !state.openingZed
+        ? { ...state, openingZed: true, actionError: null }
+        : state;
+    case "zedOpened":
+      return state.status === "ready" ? { ...state, openingZed: false } : state;
+    case "zedFailed":
+      return state.status === "ready"
+        ? { ...state, openingZed: false, actionError: event.error }
         : state;
     case "acted":
       // Refresh the detail so the status reflects the action.

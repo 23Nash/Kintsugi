@@ -1,12 +1,12 @@
 //! Practice state: the Companion listener and the events it feeds.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tracker_core::Pool;
-use tracker_core::practice::{Listener, ListenerStatus, Received};
+use tracker_core::practice::{Listener, ListenerStatus, Received, locate_zed, open_in_zed};
 
 /// A Solution folder was created or reused. Payload: the folder.
 pub const RECEIVED_EVENT: &str = "practice://received";
@@ -33,6 +33,26 @@ pub struct PracticeStatus {
     pub listener: ListenerStatus,
     /// The folder root in force: the chosen one, else the default.
     pub solutions_root: String,
+    /// Whether Zed was found, and where.
+    pub zed: ZedStatus,
+}
+
+/// Settings and the Practice screen say whether Zed is installed.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZedStatus {
+    pub found: bool,
+    pub path: Option<String>,
+}
+
+impl ZedStatus {
+    pub fn locate() -> Self {
+        let path = locate_zed().map(|p| p.to_string_lossy().into_owned());
+        Self {
+            found: path.is_some(),
+            path,
+        }
+    }
 }
 
 impl PracticeState {
@@ -80,8 +100,17 @@ impl PracticeState {
 /// Turns what the listener received into logs and events.
 fn forward(app: &AppHandle, received: Received) {
     match received {
-        Received::Folder(folder) => {
+        Received::Folder {
+            folder,
+            open_editor,
+        } => {
             log::info!("Solution folder ready: {}", folder.path);
+            if open_editor
+                && let Err(error) = open_in_zed(Path::new(&folder.path), &folder.source_file)
+            {
+                log::warn!("cannot open Zed: {error}");
+                let _ = app.emit(REJECTED_EVENT, error.to_string());
+            }
             let _ = app.emit(RECEIVED_EVENT, folder);
         }
         Received::Rejected(message) => {

@@ -20,6 +20,20 @@ pub struct Task {
     pub tests: Vec<Sample>,
     pub input: Option<IoKind>,
     pub output: Option<IoKind>,
+    pub batch: Option<Batch>,
+}
+
+impl Task {
+    /// Only a single problem opens in the editor. A batch (a whole contest)
+    /// would open one window per problem.
+    pub fn opens_editor(&self) -> bool {
+        self.batch.as_ref().is_none_or(|batch| batch.size <= 1)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Batch {
+    pub size: u32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -81,7 +95,19 @@ pub fn map_url(url: &str) -> Result<ProblemRef> {
 
 #[cfg(test)]
 mod tests {
-    use super::map_url;
+    use super::{Task, map_url};
+
+    fn task(extra: &str) -> Task {
+        let json = format!(r#"{{"name": "A", "url": "u"{extra}}}"#);
+        serde_json::from_str(&json).unwrap()
+    }
+
+    #[test]
+    fn only_a_single_problem_opens_the_editor() {
+        assert!(task("").opens_editor());
+        assert!(task(r#", "batch": {"id": "b", "size": 1}"#).opens_editor());
+        assert!(!task(r#", "batch": {"id": "b", "size": 7}"#).opens_editor());
+    }
 
     #[test]
     fn maps_the_three_codeforces_shapes() {

@@ -24,6 +24,7 @@ function settings(partial: Partial<Settings> = {}): Settings {
 const practice: PracticeStatus = {
   listener: { state: "listening", port: 1327 },
   solutionsRoot: "C:\\Users\\me\\Documents\\Kintsugi Solutions",
+  zed: { found: true, path: "C:\\Zed\\zed.exe" },
 };
 
 function ready(): PracticeSettingsReady {

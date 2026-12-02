@@ -56,6 +56,7 @@ beforeEach(() => {
   vi.mocked(api.practiceStatus).mockResolvedValue({
     listener: { state: "listening", port: 1327 },
     solutionsRoot: "C:\\Solutions",
+    zed: { found: true, path: "C:\\Zed\\zed.exe" },
   });
 });
 
@@ -210,6 +211,7 @@ describe("AppShell", () => {
       problem: summary,
       submissions: [],
       actions: [],
+      folder: null,
     });
     render(<AppShell />);
     fireEvent.click(await screen.findByRole("button", { name: "Problems" }));

@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { PracticePage } from "./PracticePage";
@@ -6,7 +12,12 @@ import type { PracticeIncoming } from "./usePracticeEvents";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
-  return { ...actual, listFolders: vi.fn(), practiceStatus: vi.fn() };
+  return {
+    ...actual,
+    listFolders: vi.fn(),
+    practiceStatus: vi.fn(),
+    openInZed: vi.fn(),
+  };
 });
 
 afterEach(() => {
@@ -35,7 +46,11 @@ function folder(id: number, partial: Partial<api.Folder> = {}): api.Folder {
 }
 
 function status(listener: api.ListenerStatus): api.PracticeStatus {
-  return { listener, solutionsRoot: "C:\\Solutions" };
+  return {
+    listener,
+    solutionsRoot: "C:\\Solutions",
+    zed: { found: true, path: "C:\\Zed\\zed.exe" },
+  };
 }
 
 describe("PracticePage", () => {
@@ -128,6 +143,38 @@ describe("PracticePage", () => {
       "Port 1327 in use",
     );
     expect(screen.getByText("No Solution folders yet")).toBeTruthy();
+  });
+
+  it("opens the selected folder in Zed", async () => {
+    vi.mocked(api.listFolders).mockResolvedValue([folder(2), folder(1)]);
+    vi.mocked(api.practiceStatus).mockResolvedValue(
+      status({ state: "listening", port: 1327 }),
+    );
+    vi.mocked(api.openInZed).mockResolvedValue(undefined);
+
+    render(<PracticePage incoming={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open in Zed" }));
+
+    await waitFor(() => expect(api.openInZed).toHaveBeenCalledWith(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the toolMissing error when Zed is not installed", async () => {
+    vi.mocked(api.listFolders).mockResolvedValue([folder(1)]);
+    vi.mocked(api.practiceStatus).mockResolvedValue(
+      status({ state: "listening", port: 1327 }),
+    );
+    vi.mocked(api.openInZed).mockRejectedValue({
+      kind: "toolMissing",
+      message: "Zed was not found. Install Zed, or add its folder to PATH.",
+    });
+
+    render(<PracticePage incoming={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open in Zed" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Zed was not found",
+    );
   });
 
   it("explains why local runs are off", async () => {

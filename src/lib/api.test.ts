@@ -27,6 +27,7 @@ describe("api error kinds", () => {
       "network",
       "rateLimited",
       "upstream",
+      "toolMissing",
       "cancelled",
       "internal",
     ]);
@@ -80,6 +81,7 @@ describe("command wrappers", () => {
     await api.setSolutionsRoot("C:\\Code");
     await api.setSolutionsRoot(null);
     await api.setListenerPort(1400);
+    await api.openInZed(9);
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -107,6 +109,7 @@ describe("command wrappers", () => {
       ["set_solutions_root", { path: "C:\\Code" }],
       ["set_solutions_root", { path: null }],
       ["set_listener_port", { port: 1400 }],
+      ["open_in_zed", { folderId: 9 }],
     ]);
   });
 

@@ -1,5 +1,10 @@
 // Pure state for the Practice screen. No React, no I/O.
-import type { ApiError, Folder, ListenerStatus } from "../../lib/api";
+import type {
+  ApiError,
+  Folder,
+  ListenerStatus,
+  ZedStatus,
+} from "../../lib/api";
 
 export type PracticeState =
   | {
@@ -15,7 +20,9 @@ export type PracticeState =
       folders: Folder[];
       selectedId: number | null;
       listener: ListenerStatus;
-      /** Why the last received problem got no folder. */
+      /** The folder being opened in Zed, while the request is in flight. */
+      opening: number | null;
+      /** Why the last received problem got no folder, or why Zed did not open. */
       message: string | null;
     };
 
@@ -26,6 +33,9 @@ export type PracticeEvent =
   | { type: "received"; folder: Folder }
   | { type: "rejected"; message: string }
   | { type: "selected"; id: number }
+  | { type: "openRequested" }
+  | { type: "opened" }
+  | { type: "openFailed"; error: ApiError }
   | { type: "messageDismissed" };
 
 export const initialPracticeState: PracticeState = {
@@ -57,6 +67,7 @@ export function practiceReducer(
             folders,
             selectedId: state.received?.id ?? folders[0]?.id ?? null,
             listener: event.listener,
+            opening: null,
             message: state.message,
           };
         }
@@ -88,6 +99,14 @@ export function practiceReducer(
           return state.folders.some((f) => f.id === event.id)
             ? { ...state, selectedId: event.id }
             : state;
+        case "openRequested":
+          return state.selectedId === null || state.opening !== null
+            ? state
+            : { ...state, opening: state.selectedId, message: null };
+        case "opened":
+          return { ...state, opening: null };
+        case "openFailed":
+          return { ...state, opening: null, message: event.error.message };
         case "messageDismissed":
           return { ...state, message: null };
         case "reload":
@@ -96,6 +115,13 @@ export function practiceReducer(
           return state;
       }
   }
+}
+
+/** One line for Zed, for Settings. */
+export function zedText(zed: ZedStatus): string {
+  return zed.found && zed.path
+    ? `Zed found: ${zed.path}`
+    : "Zed not found. Install Zed, or add its folder to PATH.";
 }
 
 /** One line for the listener, shared by Practice and Settings. */

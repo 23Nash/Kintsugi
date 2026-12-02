@@ -6,7 +6,11 @@ mod companion;
 mod folder;
 mod listener;
 mod template;
+mod zed;
 
 pub use companion::{ProblemRef, Sample, Task, map_url};
-pub use folder::{Folder, list_folders, receive, runs_off_reason};
+pub use folder::{
+    Folder, folder_by_id, folder_for_problem, list_folders, receive, runs_off_reason,
+};
 pub use listener::{Listener, ListenerStatus, OnReceived, Received};
+pub use zed::{ZedCommand, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command};
