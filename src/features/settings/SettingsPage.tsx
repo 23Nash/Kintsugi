@@ -3,8 +3,11 @@ import {
   addAccount,
   getSettings,
   listAccounts,
+  practiceStatus,
   removeAccount,
   setDailyCap,
+  setListenerPort,
+  setSolutionsRoot,
   setTrackFailuresSince,
   toApiError,
 } from "../../lib/api";
@@ -14,8 +17,15 @@ import { Card } from "../../ui/Card/Card";
 import { Input } from "../../ui/Input/Input";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import { HealthCard } from "../health/HealthCard";
+import { listenerText } from "../practice/practiceMachine";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
 import { capReducer, initialCapState } from "./capMachine";
+import {
+  initialPracticeSettingsState,
+  isPortDirty,
+  isRootDirty,
+  practiceSettingsReducer,
+} from "./practiceSettingsMachine";
 import {
   initialTrackingState,
   isDirty,
@@ -179,6 +189,56 @@ export function SettingsPage({
       cancelled = true;
     };
   }, [savingCap]);
+
+  const [practice, practiceDispatch] = useReducer(
+    practiceSettingsReducer,
+    initialPracticeSettingsState,
+  );
+  useEffect(() => {
+    if (practice.status !== "loading") return;
+    let cancelled = false;
+    Promise.all([getSettings(), practiceStatus()]).then(
+      ([settings, status]) => {
+        if (!cancelled)
+          practiceDispatch({ type: "loaded", settings, practice: status });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          practiceDispatch({ type: "loadFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [practice.status]);
+
+  const savingPractice = practice.status === "ready" ? practice.saving : null;
+  useEffect(() => {
+    if (savingPractice === null) return;
+    let cancelled = false;
+    const save =
+      savingPractice.field === "root"
+        ? setSolutionsRoot(savingPractice.path)
+        : setListenerPort(savingPractice.port);
+    // The status is read after the save: a new port restarts the listener.
+    save
+      .then((settings) =>
+        practiceStatus().then((status) => ({ settings, status })),
+      )
+      .then(
+        ({ settings, status }) => {
+          if (!cancelled)
+            practiceDispatch({ type: "saved", settings, practice: status });
+        },
+        (error: unknown) => {
+          if (!cancelled)
+            practiceDispatch({ type: "saveFailed", error: toApiError(error) });
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [savingPractice]);
 
   function submitCap(event: FormEvent) {
     event.preventDefault();
@@ -366,6 +426,109 @@ export function SettingsPage({
               Reset
             </Button>
           </form>
+        )}
+      </Card>
+      <Card title="Practice">
+        {practice.status === "loading" && (
+          <Spinner label="Loading practice settings�" showLabel />
+        )}
+        {practice.status === "failed" && (
+          <p role="alert" className="settings-page__error">
+            Could not load practice settings: {practice.error.message}
+          </p>
+        )}
+        {practice.status === "ready" && (
+          <div className="settings-page__accounts">
+            <form
+              className="settings-page__form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                practiceDispatch({ type: "saveRootRequested" });
+              }}
+            >
+              <Input
+                label="Solutions folder"
+                value={practice.rootDraft}
+                placeholder={practice.practice.solutionsRoot}
+                onChange={(e) =>
+                  practiceDispatch({
+                    type: "rootDraftChanged",
+                    draft: e.target.value,
+                  })
+                }
+                error={
+                  practice.error?.field === "root"
+                    ? practice.error.message
+                    : undefined
+                }
+                help={`New Solution folders go in ${practice.practice.solutionsRoot}. Existing folders stay where they are.`}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={practice.saving !== null || !isRootDirty(practice)}
+                aria-label="Save solutions folder"
+              >
+                Save
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={
+                  practice.saving !== null ||
+                  practice.settings.solutionsRoot === null
+                }
+                onClick={() => practiceDispatch({ type: "resetRootRequested" })}
+                aria-label="Reset solutions folder"
+              >
+                Reset
+              </Button>
+            </form>
+            <form
+              className="settings-page__form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                practiceDispatch({ type: "savePortRequested" });
+              }}
+            >
+              <Input
+                label="Listener port"
+                inputMode="numeric"
+                value={practice.portDraft}
+                onChange={(e) =>
+                  practiceDispatch({
+                    type: "portDraftChanged",
+                    draft: e.target.value,
+                  })
+                }
+                error={
+                  practice.error?.field === "port"
+                    ? practice.error.message
+                    : undefined
+                }
+                help="Competitive Companion sends problems to 127.0.0.1 on this port, from 1024 to 65535. Saving restarts the listener."
+                autoComplete="off"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={practice.saving !== null || !isPortDirty(practice)}
+                aria-label="Save listener port"
+              >
+                Save
+              </Button>
+            </form>
+            <p className="settings-page__muted">
+              {listenerText(practice.practice.listener)}
+            </p>
+            {practice.error && practice.error.field === null && (
+              <p role="alert" className="settings-page__error">
+                {practice.error.message}
+              </p>
+            )}
+          </div>
         )}
       </Card>
       <section

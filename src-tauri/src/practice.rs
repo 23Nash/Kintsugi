@@ -1,0 +1,116 @@
+//! Practice state: the Companion listener and the events it feeds.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+use tracker_core::Pool;
+use tracker_core::practice::{Listener, ListenerStatus, Received};
+
+/// A Solution folder was created or reused. Payload: the folder.
+pub const RECEIVED_EVENT: &str = "practice://received";
+/// A problem could not become a folder. Payload: a message for the owner.
+pub const REJECTED_EVENT: &str = "practice://rejected";
+
+const DEFAULT_ROOT_DIR: &str = "Kintsugi Solutions";
+
+/// Where folders go when the owner has not chosen a root.
+pub fn default_root(documents: Option<PathBuf>, fallback: PathBuf) -> PathBuf {
+    documents.unwrap_or(fallback).join(DEFAULT_ROOT_DIR)
+}
+
+/// Managed state. `listener` is `None` when the database did not open.
+pub struct PracticeState {
+    listener: Option<Arc<Listener>>,
+    default_root: PathBuf,
+}
+
+/// What the Practice screen and Settings show about the listener.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PracticeStatus {
+    pub listener: ListenerStatus,
+    /// The folder root in force: the chosen one, else the default.
+    pub solutions_root: String,
+}
+
+impl PracticeState {
+    pub fn unavailable(default_root: PathBuf) -> Self {
+        Self {
+            listener: None,
+            default_root,
+        }
+    }
+
+    /// Builds the listener and starts it on `port`. A busy port is not fatal.
+    pub async fn start(app: AppHandle, pool: Pool, default_root: PathBuf, port: u16) -> Self {
+        let listener = Arc::new(Listener::new(
+            pool,
+            default_root.clone(),
+            Arc::new(move |received| forward(&app, received)),
+        ));
+        listener.start(port).await;
+        log::info!("Companion listener: {:?}", listener.status());
+        Self {
+            listener: Some(listener),
+            default_root,
+        }
+    }
+
+    pub fn default_root(&self) -> &PathBuf {
+        &self.default_root
+    }
+
+    pub fn listener_status(&self) -> ListenerStatus {
+        self.listener
+            .as_ref()
+            .map_or(ListenerStatus::Stopped, |l| l.status())
+    }
+
+    /// Restarts the listener on a new port.
+    pub async fn restart(&self, port: u16) {
+        if let Some(listener) = &self.listener {
+            listener.start(port).await;
+            log::info!("Companion listener: {:?}", listener.status());
+        }
+    }
+}
+
+/// Turns what the listener received into logs and events.
+fn forward(app: &AppHandle, received: Received) {
+    match received {
+        Received::Folder(folder) => {
+            log::info!("Solution folder ready: {}", folder.path);
+            let _ = app.emit(RECEIVED_EVENT, folder);
+        }
+        Received::Rejected(message) => {
+            log::warn!("{message}");
+            let _ = app.emit(REJECTED_EVENT, message);
+        }
+        Received::Failed(message) => {
+            log::error!("{message}");
+            let _ = app.emit(REJECTED_EVENT, message);
+        }
+        Received::Invalid(message) => log::warn!("{message}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::default_root;
+    use std::path::PathBuf;
+
+    #[test]
+    fn the_default_root_sits_in_documents_else_the_fallback() {
+        let docs = PathBuf::from("docs");
+        assert_eq!(
+            default_root(Some(docs.clone()), PathBuf::from("data")),
+            docs.join("Kintsugi Solutions")
+        );
+        assert_eq!(
+            default_root(None, PathBuf::from("data")),
+            PathBuf::from("data").join("Kintsugi Solutions")
+        );
+    }
+}

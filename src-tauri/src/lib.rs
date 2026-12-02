@@ -4,6 +4,7 @@
 mod commands;
 // Public so the kinds reserved for later milestones are not dead code.
 pub mod error;
+mod practice;
 mod state;
 mod sync;
 
@@ -13,6 +14,7 @@ use std::sync::Arc;
 use tauri::Manager;
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
 
+use crate::practice::PracticeState;
 use crate::state::{DbState, Judges};
 use crate::sync::SyncSlot;
 
@@ -39,7 +41,9 @@ pub fn run() {
         .plugin(log_plugin())
         .setup(|app| {
             let db = tauri::async_runtime::block_on(open_database(app.handle()));
+            let practice = tauri::async_runtime::block_on(start_practice(app.handle(), &db));
             app.manage(db);
+            app.manage(practice);
             app.manage(Judges::new());
             app.manage(Arc::new(SyncSlot::default()));
             Ok(())
@@ -58,6 +62,10 @@ pub fn run() {
             commands::get_problem,
             commands::today_queue,
             commands::record_action,
+            commands::practice_status,
+            commands::list_folders,
+            commands::set_solutions_root,
+            commands::set_listener_port,
         ])
         .run(tauri::generate_context!());
 
@@ -95,6 +103,28 @@ fn install_panic_hook() {
         log::error!("panic: {info}");
         previous(info);
     }));
+}
+
+/// Starts the Companion listener once the database is open. A busy port or a
+/// missing database leaves the app running; the status says why.
+async fn start_practice(app: &tauri::AppHandle, db: &DbState) -> PracticeState {
+    let paths = app.path();
+    let fallback = paths.app_data_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let root = practice::default_root(paths.document_dir().ok(), fallback);
+    let DbState::Ready(pool) = db else {
+        return PracticeState::unavailable(root);
+    };
+    let port = match tracker_core::settings::get_settings(pool).await {
+        Ok(settings) => u16::try_from(settings.listener_port).ok(),
+        Err(error) => {
+            log::error!("cannot read the listener port: {error}");
+            None
+        }
+    };
+    match port {
+        Some(port) => PracticeState::start(app.clone(), pool.clone(), root, port).await,
+        None => PracticeState::unavailable(root),
+    }
 }
 
 /// Opens the database in the app data directory. A failure is kept in state

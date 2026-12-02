@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
+use tracker_core::practice::Folder;
 use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
 use tracker_core::sync::codeforces::{self, Codeforces};
@@ -12,6 +13,7 @@ use tracker_core::sync::http::ReqwestFetcher;
 use tracker_core::{Health, Pool};
 
 use crate::error::CommandError;
+use crate::practice::{PracticeState, PracticeStatus};
 use crate::state::{DbState, Judges};
 use crate::sync::{STATUS_EVENT, StartSync, SyncSlot, SyncStatus};
 
@@ -188,4 +190,50 @@ pub async fn record_action(
         utc_offset_secs,
     )
     .await?)
+}
+
+/// The listener state and the folder root in force.
+#[tauri::command]
+pub async fn practice_status(
+    db: State<'_, DbState>,
+    practice: State<'_, PracticeState>,
+) -> Result<PracticeStatus, CommandError> {
+    let settings = tracker_core::settings::get_settings(db.pool()?).await?;
+    let root = settings
+        .solutions_root
+        .unwrap_or_else(|| practice.default_root().to_string_lossy().into_owned());
+    Ok(PracticeStatus {
+        listener: practice.listener_status(),
+        solutions_root: root,
+    })
+}
+
+/// Every Solution folder, newest first.
+#[tauri::command]
+pub async fn list_folders(db: State<'_, DbState>) -> Result<Vec<Folder>, CommandError> {
+    Ok(tracker_core::practice::list_folders(db.pool()?).await?)
+}
+
+/// Sets where new Solution folders go, or restores the default with null.
+#[tauri::command]
+pub async fn set_solutions_root(
+    db: State<'_, DbState>,
+    path: Option<String>,
+) -> Result<Settings, CommandError> {
+    Ok(tracker_core::settings::set_solutions_root(db.pool()?, path.as_deref()).await?)
+}
+
+/// Saves the port and restarts the listener on it.
+#[tauri::command]
+pub async fn set_listener_port(
+    db: State<'_, DbState>,
+    practice: State<'_, PracticeState>,
+    port: i64,
+) -> Result<Settings, CommandError> {
+    let settings = tracker_core::settings::set_listener_port(db.pool()?, port).await?;
+    // Validated to 1024..=65535 above, so the conversion cannot fail.
+    if let Ok(port) = u16::try_from(settings.listener_port) {
+        practice.restart(port).await;
+    }
+    Ok(settings)
 }
