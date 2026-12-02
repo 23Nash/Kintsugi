@@ -18,6 +18,24 @@ _Avoid_: Try, session
 An attempt with no AC, or 2 or more wrong submissions before the AC, or one where you read the editorial.
 _Avoid_: Wrong, lost
 
+### Solving
+
+**Suggestion**:
+A problem you haven't solved yet, offered after the day's due reviews.
+_Avoid_: Recommendation, pick
+
+**Solution folder**:
+The folder on your computer that holds your code and the **Sample tests** for one problem.
+_Avoid_: Workspace, project
+
+**Sample test**:
+An input with its expected output, either from the problem page or written by you.
+_Avoid_: Test case, example
+
+**Local run**:
+Running your code against a problem's **Sample tests** on your computer. It never changes a problem's state; only a **Submission** does.
+_Avoid_: Test run, judge run
+
 ### Problem states
 
 **Broken**:
@@ -25,7 +43,7 @@ A problem you failed and haven't cleanly re-solved since.
 _Avoid_: Unsolved, failed problem
 
 **Repaired**:
-A broken problem you later re-solved cleanly, a few days after failing it. Shown in gold.
+A **Broken** problem you later re-solved cleanly, at least 2 days after failing it. Shown in gold.
 _Avoid_: Fixed, gold, solved
 
 **Mastered**:

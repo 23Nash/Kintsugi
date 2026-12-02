@@ -45,8 +45,11 @@ flowchart LR
   M4a --> M4b2[M4b.2 Problems and Today]
   M2 --> M4b2
   M3 --> M4b2
-  M4b1 --> M5[M5 Weak topics]
-  M4b2 --> M5[M5 Weak topics]
+  M2 --> M4c[M4c Practice flow]
+  M4b2 --> M4c
+  M4c --> M5[M5 Weak topics]
+  M4b1 --> M5
+  M4b2 --> M5
   M2 --> M6[M6 AtCoder]
   M4b1 --> M7[M7 Hardening]
   M4b2 --> M7[M7 Hardening]
@@ -57,7 +60,8 @@ In words:
 1. M0 comes first.
 2. Then three tracks can run side by side: M1 → M2, M1 → M3, and M4a.
 3. M4b's Settings and sync indicator (items 1 and 2) need M2. Its Problems list, Problem detail and Today (items 3 to 5) need M2 and M3.
-4. M5, M6 and M7 come last.
+4. M4c, the practice flow, comes next. The owner chose to build it before M5 and M6 ([ADR 0005](../adr/0005-practice-flow-in-own-editor.md)).
+5. M5, M6 and M7 come last.
 
 The first point where you can use the app for real is after M2 and the first screens of M4b: add your handle, sync, and browse your problems.
 
@@ -175,6 +179,31 @@ This needs only M0, so it can start early. New UI pieces must use the color toke
 
 **Done when:** you can sync, open Today, and mark a review with the keyboard alone.
 
+## M4c: Practice flow
+
+**Goal:** pick a problem, solve it in Zed with its sample tests running on every save, then submit on the judge.
+
+The design is in [ADR 0005](../adr/0005-practice-flow-in-own-editor.md), and the review rule changes are in [ADR 0006](../adr/0006-review-rules-for-a-beginner.md). Check the facts in [practice-flow-facts.md](../research/practice-flow-facts.md) before speccing.
+
+1. **Review rules.** Apply the 4 rules from ADR 0006:
+   - the 30-day lookback;
+   - gold only after 48 hours;
+   - a struggle breaks a Mastered problem;
+   - the "I read the editorial" action.
+
+   The editorial action needs a migration, and the owner approves it before it is written.
+
+2. **Codeforces problem list.** Fetch the problemset with its ratings, tags and solved counts, at most once a day. This extends M2 item 5.
+3. **Suggestions on Today.** After the due reviews, show up to 3 Codeforces problems rated 800 to 1000 that the owner hasn't solved, most solved first. Starting one opens its page in the browser.
+4. **Competitive Companion listener.** Receive problems on localhost. Create the solution folder with `Main.java` from the template, plus the sample tests, and store the folder's path.
+5. **Open in Zed.** Open the solution folder in Zed, from the listener and from the problem detail screen.
+6. **Local runs.** Watch `Main.java`. On save, compile it and run every test in the folder, comparing outputs token by token. Show pass, fail or slow for each test.
+7. **HackerRank, practice only.** Use the same flow, with that site's template and no review state.
+
+**Done when:** you start a suggested problem from Today, one click on the extension opens Zed with the tests, and saving shows the test results. After you submit on Codeforces and sync, the problem's state matches the verdict.
+
+LeetCode comes after M4c, as its own step: a `class Solution` template and a runner that calls the method.
+
 ## M5: Weak topics
 
 **Goal:** show which topics hold you back.
@@ -201,7 +230,7 @@ This needs only M0, so it can start early. New UI pieces must use the color toke
 3. **Export and diagnostics.** Export your database to Downloads, and a panel showing file locations and versions.
 4. **Generated TypeScript types.** Generated from Rust, once the data shapes settle.
 
-**Not in v1:** LeetCode (needs your login cookies and risks its Terms of Service), installers and auto-update, charts over time, undo, the paper queue, and habits.
+**Not in v1:** LeetCode history sync (needs your login cookies and risks its Terms of Service), installers and auto-update, charts over time, undo, the paper queue, and habits.
 
 ---
 
@@ -230,7 +259,7 @@ Each lists a suggested default. A step that depends on an unanswered decision wa
 9. **If the default TLS library won't build on Windows, use `ring`?** Default: yes.
 10. **Topic level: use your live Codeforces rating, or work it out from your solves?** Default: worked out, with a manual override in settings.
 11. **Include AtCoder in topic stats?** Default: no, until you tag its problems.
-12. **Add an "Open on judge" button?** It needs a Tauri plugin. Default: copy the URL instead.
+12. **Add an "Open on judge" button?** Answered: yes. The practice flow opens judge pages in the browser ([ADR 0005](../adr/0005-practice-flow-in-own-editor.md)).
 13. **Count gym, virtual and practice submissions?** Default: yes, all the same.
 14. **Feature folders?** Default: flat, one per feature, such as `src/features/today/`.
 15. **Remember the theme in browser storage, so it doesn't flash at launch?** Default: yes.
