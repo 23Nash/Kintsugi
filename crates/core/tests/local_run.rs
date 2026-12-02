@@ -119,7 +119,7 @@ async fn compiles_once_and_runs_tests_in_numeric_order_with_the_wall_limit() {
     write(&dir, "notes.in", "ignored");
     write(&dir, "3.txt", "ignored");
     let build = dir.join("build-elsewhere");
-    let fake = Fake::new(true, |stdin| output(stdin));
+    let fake = Fake::new(true, output);
 
     let report = ok(run_folder(&folder(&dir, |_| {}), &fake, &build).await);
 
@@ -146,7 +146,7 @@ async fn nothing_is_written_to_the_solution_folder() {
     write(&dir, "1.in", "x");
     write(&dir, "1.out", "x");
     let build = ok(unique_dir("run-clean-build")).join("7");
-    let fake = Fake::new(true, |stdin| output(stdin));
+    let fake = Fake::new(true, output);
 
     ok(run_folder(&folder(&dir, |_| {}), &fake, &build).await);
 
@@ -239,7 +239,7 @@ async fn without_a_time_limit_a_correct_slow_run_passes() {
 async fn a_compile_error_returns_the_compiler_output_and_runs_nothing() {
     let dir = ok(unique_dir("run-compile"));
     write(&dir, "1.in", "1");
-    let fake = Fake::new(false, |stdin| output(stdin));
+    let fake = Fake::new(false, output);
 
     let report = ok(run_folder(&folder(&dir, |_| {}), &fake, &dir.join("b")).await);
 
@@ -258,7 +258,7 @@ async fn a_hackerrank_folder_runs_its_solution_class() {
     let dir = ok(unique_dir("run-class"));
     write(&dir, "1.in", "1");
     write(&dir, "1.out", "1");
-    let fake = Fake::new(true, |stdin| output(stdin));
+    let fake = Fake::new(true, output);
     ok(run_folder(
         &folder(&dir, |f| f.source_file = "Solution.java".into()),
         &fake,
@@ -274,7 +274,7 @@ async fn a_hackerrank_folder_runs_its_solution_class() {
 async fn interactive_and_file_input_folders_are_disabled_without_compiling() {
     let dir = ok(unique_dir("run-off"));
     write(&dir, "1.in", "1");
-    let fake = Fake::new(true, |stdin| output(stdin));
+    let fake = Fake::new(true, output);
     for (interactive, input_kind, word) in [(true, "stdin", "interactive"), (false, "file", "file")]
     {
         let report = ok(run_folder(
@@ -304,7 +304,7 @@ async fn a_stale_build_dir_is_cleared_before_compiling() {
     let build = dir.join("b");
     ok(std::fs::create_dir_all(&build));
     write(&build, "Old.class", "stale");
-    let fake = Fake::new(true, |stdin| output(stdin));
+    let fake = Fake::new(true, output);
     ok(run_folder(&folder(&dir, |_| {}), &fake, &build).await);
     assert!(!build.join("Old.class").exists());
     let _ = std::fs::remove_dir_all(&dir);
