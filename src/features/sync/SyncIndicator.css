@@ -13,3 +13,9 @@
   color: var(--danger);
   overflow-wrap: anywhere;
 }
+
+.sync-indicator__warnings {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

@@ -25,6 +25,7 @@ const idle: api.SyncStatus = {
   inserted: 0,
   lastFinishedAt: null,
   errors: [],
+  warnings: [],
 };
 
 describe("useSync", () => {

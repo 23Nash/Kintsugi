@@ -140,6 +140,16 @@ async fn run_sync(
             emit(&app, &slot.fail_account(error.to_string()));
         }
     }
+    match tracker_core::sync::problemset::refresh_problemset(&pool, &client, now_secs()).await {
+        Ok(refresh) => log::info!("problem list: {refresh:?}"),
+        Err(error) => {
+            log::warn!("problem list refresh failed: {error}");
+            emit(
+                &app,
+                &slot.warn(format!("Problem list not refreshed: {error}")),
+            );
+        }
+    }
     let finished = slot.finish(tracker_core::time::iso_from_unix(now_secs()));
     emit(&app, &finished);
 }
