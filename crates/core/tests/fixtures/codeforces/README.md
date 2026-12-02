@@ -6,3 +6,5 @@ Recorded with `curl` from `https://codeforces.com/api/` on 2026-11-30, using the
 - Hand-written from a real submission's shape: `user_status_edge_cases.json` (an unknown verdict, a gym submission, a submission still judging with no `verdict`), `call_limit.json`, `html_error.html`.
 
 Checked against the live API: responses are `{"status":"OK","result":…}` or `{"status":"FAILED","comment":…}`; `user.status` is newest first; `problem.rating` is optional; a missing handle is a `FAILED` with a "not found" comment.
+
+`problemset_problems.json` is `problemset.problems` recorded on 2026-12-02 and trimmed to 5 problems (2292/H and 2292/G unrated; 4/A, 1/A and 1/B rated) with their `problemStatistics` entries. The full response is about 2 MB.

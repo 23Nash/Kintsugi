@@ -112,6 +112,63 @@ impl CfSubmission {
     }
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ProblemsetResult {
+    problems: Vec<CfProblem>,
+    problem_statistics: Vec<CfProblemStat>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CfProblemStat {
+    contest_id: Option<i64>,
+    index: String,
+    solved_count: Option<i64>,
+}
+
+/// One problem of the judge's catalogue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CatalogueProblem {
+    pub external_id: String,
+    pub contest_id: i64,
+    pub index: String,
+    pub name: String,
+    pub rating: Option<i64>,
+    pub solved_count: i64,
+    pub tags: Vec<String>,
+}
+
+impl ProblemsetResult {
+    /// Joins statistics to problems on `(contestId, index)`. Problems without
+    /// a contest id have no `{contestId}/{index}` key and are dropped.
+    fn into_catalogue(self) -> Vec<CatalogueProblem> {
+        let solved: std::collections::HashMap<(i64, &str), i64> = self
+            .problem_statistics
+            .iter()
+            .filter_map(|s| Some(((s.contest_id?, s.index.as_str()), s.solved_count?)))
+            .collect();
+        self.problems
+            .iter()
+            .filter_map(|p| {
+                let contest_id = p.contest_id?;
+                Some(CatalogueProblem {
+                    external_id: format!("{contest_id}/{}", p.index),
+                    contest_id,
+                    index: p.index.clone(),
+                    name: p.name.clone(),
+                    rating: p.rating,
+                    solved_count: solved
+                        .get(&(contest_id, p.index.as_str()))
+                        .copied()
+                        .unwrap_or(0),
+                    tags: p.tags.clone(),
+                })
+            })
+            .collect()
+    }
+}
+
 /// What one response means.
 #[derive(Debug)]
 enum Reply<T> {
@@ -213,6 +270,14 @@ impl<F: Fetcher> Codeforces<F> {
             Err(Error::Upstream(message)) if message.contains("not found") => Err(not_found()),
             Err(other) => Err(other),
         }
+    }
+
+    /// The whole problem catalogue in one call.
+    pub async fn problemset(&self) -> Result<Vec<CatalogueProblem>> {
+        Ok(self
+            .call::<ProblemsetResult>("problemset.problems", &[])
+            .await?
+            .into_catalogue())
     }
 
     /// One page of a user's submissions, newest first. `from` is 1-based.
