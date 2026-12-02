@@ -56,14 +56,17 @@ pub struct ProblemRef {
     pub external_id: String,
     /// Folder name under `<root>/<judge>`: the external id without "/".
     pub dir_name: String,
+    /// The Java file the folder starts with; its class name is the file stem.
+    pub source_file: &'static str,
 }
 
-/// Maps a Codeforces problem page URL to `{contest}/{index}`. Any other URL is a
-/// validation error that names it.
+/// Maps a Codeforces or HackerRank problem page URL to a problem. Codeforces
+/// ids are `{contest}/{index}`, HackerRank ids are the challenge slug. Any
+/// other URL is a validation error that names it.
 pub fn map_url(url: &str) -> Result<ProblemRef> {
     let unsupported = || Error::Validation {
         message: format!(
-            "Kintsugi can't make a folder for {url}: only Codeforces problem pages are supported"
+            "Kintsugi can't make a folder for {url}: only Codeforces and HackerRank problem pages are supported"
         ),
         field: None,
     };
@@ -72,11 +75,15 @@ pub fn map_url(url: &str) -> Result<ProblemRef> {
         .or_else(|| url.strip_prefix("http://"))
         .ok_or_else(unsupported)?;
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
-    if !matches!(host, "codeforces.com" | "www.codeforces.com") {
-        return Err(unsupported());
-    }
     let path = path.split(['?', '#']).next().unwrap_or("");
     let parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
+    match host {
+        "codeforces.com" | "www.codeforces.com" => {}
+        "hackerrank.com" | "www.hackerrank.com" => {
+            return map_hackerrank(&parts).ok_or_else(unsupported);
+        }
+        _ => return Err(unsupported()),
+    }
     let (contest, index) = match parts.as_slice() {
         ["contest", c, "problem", i] | ["gym", c, "problem", i] => (*c, *i),
         ["problemset", "problem", c, i] => (*c, *i),
@@ -90,7 +97,33 @@ pub fn map_url(url: &str) -> Result<ProblemRef> {
         judge: "codeforces",
         external_id: format!("{contest}/{index}"),
         dir_name: format!("{contest}{index}"),
+        source_file: "Main.java",
     })
+}
+
+/// `/challenges/{slug}/problem` and `/contests/{x}/challenges/{slug}[/problem]`.
+fn map_hackerrank(parts: &[&str]) -> Option<ProblemRef> {
+    let slug = match parts {
+        ["challenges", slug, "problem"] => *slug,
+        ["contests", x, "challenges", slug] | ["contests", x, "challenges", slug, "problem"]
+            if plain_slug(x) =>
+        {
+            *slug
+        }
+        _ => return None,
+    };
+    plain_slug(slug).then(|| ProblemRef {
+        judge: "hackerrank",
+        external_id: slug.to_owned(),
+        dir_name: slug.to_owned(),
+        source_file: "Solution.java",
+    })
+}
+
+fn plain_slug(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 #[cfg(test)]
@@ -121,6 +154,43 @@ mod tests {
             assert_eq!(found.judge, "codeforces", "{url}");
             assert_eq!(found.external_id, "1950/C", "{url}");
             assert_eq!(found.dir_name, "1950C", "{url}");
+        }
+    }
+
+    #[test]
+    fn maps_the_hackerrank_shapes_to_the_slug() {
+        for url in [
+            "https://www.hackerrank.com/challenges/solve-me-first/problem",
+            "https://www.hackerrank.com/challenges/solve-me-first/problem?isFullScreen=true",
+            "https://www.hackerrank.com/contests/week-1/challenges/solve-me-first",
+            "https://www.hackerrank.com/contests/week-1/challenges/solve-me-first/problem",
+            "http://hackerrank.com/challenges/solve-me-first/problem/",
+        ] {
+            let found = map_url(url).unwrap();
+            assert_eq!(found.judge, "hackerrank", "{url}");
+            assert_eq!(found.external_id, "solve-me-first", "{url}");
+            assert_eq!(found.dir_name, "solve-me-first", "{url}");
+            assert_eq!(found.source_file, "Solution.java", "{url}");
+        }
+        assert_eq!(
+            map_url("https://codeforces.com/contest/1/problem/A")
+                .unwrap()
+                .source_file,
+            "Main.java"
+        );
+    }
+
+    #[test]
+    fn other_hackerrank_urls_are_rejected() {
+        for url in [
+            "https://www.hackerrank.com/challenges",
+            "https://www.hackerrank.com/challenges/../problem",
+            "https://www.hackerrank.com/challenges/a.b/problem",
+            "https://www.hackerrank.com/domains/algorithms",
+            "https://www.hackerrank.com/contests/week-1/challenges",
+            "https://evil.com/www.hackerrank.com/challenges/x/problem",
+        ] {
+            assert!(map_url(url).is_err(), "{url}");
         }
     }
 
