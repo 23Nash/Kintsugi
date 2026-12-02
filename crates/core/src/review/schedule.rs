@@ -94,11 +94,17 @@ impl Review {
         matches!(self.state, State::Broken | State::Repaired)
     }
 
-    /// A re-solve sooner than half the current interval after the last
-    /// failure or review is practice, not a review: a same-day or next-day
-    /// upsolve never turns gold by itself.
+    /// A re-solve sooner than the threshold after the last failure or review
+    /// is practice, not a review: a same-day or next-day upsolve never turns
+    /// gold by itself. The threshold is 2 full days at step 0 (ADR 0006) and
+    /// half the current interval at later steps.
     fn early(&self, at: i64) -> bool {
-        at - self.last < interval_secs(self.step) / 2
+        let threshold = if self.step == 0 {
+            2 * 86_400
+        } else {
+            interval_secs(self.step) / 2
+        };
+        at - self.last < threshold
     }
 
     fn apply(&mut self, at: i64, event: Event) {
@@ -153,7 +159,7 @@ impl Review {
                 }
                 self.due = Some(at + interval_secs(self.step));
             }
-            State::Mastered => {}
+            State::Mastered => self.fail(at),
         }
     }
 

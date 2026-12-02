@@ -220,3 +220,95 @@ async fn get_problem_for_a_missing_id_is_not_found() -> tracker_core::Result<()>
     assert!(matches!(err, Error::NotFound), "{err:?}");
     Ok(())
 }
+
+async fn imported(subs: &[ImportedSubmission]) -> tracker_core::Result<Pool> {
+    let pool = open_in_memory().await?;
+    import_submissions(&pool, "codeforces", subs).await?;
+    Ok(pool)
+}
+
+async fn only_problem(pool: &Pool) -> tracker_core::Result<tracker_core::review::ProblemSummary> {
+    Ok(list_problems(pool).await?.remove(0))
+}
+
+#[tokio::test]
+async fn a_clean_resolve_47_hours_after_a_failure_is_practice() {
+    let pool = imported(&[
+        sub(1, "1/A", Verdict::Wrong, T0),
+        sub(2, "1/A", Verdict::Accepted, T0 + 47 * 3600),
+    ])
+    .await
+    .unwrap();
+
+    let p = only_problem(&pool).await.unwrap();
+
+    assert_eq!(p.status, ProblemStatus::Broken);
+    assert_eq!(p.due_at.as_deref(), Some("2023-11-19T21:13:20.000Z"));
+}
+
+#[tokio::test]
+async fn a_clean_resolve_48_hours_after_a_failure_repairs_it() {
+    let pool = imported(&[
+        sub(1, "1/A", Verdict::Wrong, T0),
+        sub(2, "1/A", Verdict::Accepted, T0 + 48 * 3600),
+    ])
+    .await
+    .unwrap();
+
+    assert_eq!(
+        only_problem(&pool).await.unwrap().status,
+        ProblemStatus::Repaired
+    );
+}
+
+#[tokio::test]
+async fn a_later_step_still_counts_a_review_after_half_the_interval() {
+    // Repaired on day 3 (10-day interval next): a clean solve 5 days later is a review.
+    let pool = imported(&[
+        sub(1, "1/A", Verdict::Wrong, T0),
+        sub(2, "1/A", Verdict::Accepted, T0 + 3 * DAY),
+        sub(3, "1/A", Verdict::Accepted, T0 + 8 * DAY),
+    ])
+    .await
+    .unwrap();
+
+    let p = only_problem(&pool).await.unwrap();
+
+    assert_eq!(p.status, ProblemStatus::Repaired);
+    assert_eq!(p.review_step, Some(3));
+}
+
+#[tokio::test]
+async fn a_struggle_on_a_mastered_problem_breaks_it_but_stays_gold() {
+    let pool = imported(&[
+        sub(1, "1/A", Verdict::Wrong, T0),
+        sub(2, "1/A", Verdict::Accepted, T0 + 3 * DAY),
+        sub(3, "1/A", Verdict::Accepted, T0 + 13 * DAY),
+        sub(4, "1/A", Verdict::Accepted, T0 + 43 * DAY),
+        sub(5, "1/A", Verdict::Accepted, T0 + 133 * DAY),
+    ])
+    .await
+    .unwrap();
+    assert_eq!(
+        only_problem(&pool).await.unwrap().status,
+        ProblemStatus::Mastered
+    );
+
+    let later = T0 + 200 * DAY;
+    import_submissions(
+        &pool,
+        "codeforces",
+        &[
+            sub(6, "1/A", Verdict::Wrong, later),
+            sub(7, "1/A", Verdict::Time, later + 60),
+            sub(8, "1/A", Verdict::Accepted, later + 120),
+        ],
+    )
+    .await
+    .unwrap();
+
+    let p = only_problem(&pool).await.unwrap();
+    assert_eq!(p.status, ProblemStatus::Broken);
+    assert!(p.ever_repaired);
+    assert_eq!(p.review_step, Some(1));
+}
