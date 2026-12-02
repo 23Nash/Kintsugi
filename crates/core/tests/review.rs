@@ -312,3 +312,65 @@ async fn a_struggle_on_a_mastered_problem_breaks_it_but_stays_gold() {
     assert!(p.ever_repaired);
     assert_eq!(p.review_step, Some(1));
 }
+
+#[tokio::test]
+async fn a_clean_solve_1_hour_after_reading_the_editorial_is_practice() {
+    let pool = imported(&[sub(1, "1/A", Verdict::Accepted, T0 + 3600)])
+        .await
+        .unwrap();
+    let id = id_of(&pool, "1/A").await.unwrap();
+
+    record_action(&pool, id, OwnerAction::Editorial, T0, 0)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        only_problem(&pool).await.unwrap().status,
+        ProblemStatus::Broken
+    );
+}
+
+#[tokio::test]
+async fn a_clean_solve_49_hours_after_reading_the_editorial_repairs_it() {
+    let pool = imported(&[sub(1, "1/A", Verdict::Accepted, T0 + 49 * 3600)])
+        .await
+        .unwrap();
+    let id = id_of(&pool, "1/A").await.unwrap();
+
+    record_action(&pool, id, OwnerAction::Editorial, T0, 0)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        only_problem(&pool).await.unwrap().status,
+        ProblemStatus::Repaired
+    );
+}
+
+#[tokio::test]
+async fn the_detail_lists_owner_actions_newest_first_with_the_editorial_apart() {
+    let pool = imported(&[sub(1, "1/A", Verdict::Wrong, T0 - DAY)])
+        .await
+        .unwrap();
+    let id = id_of(&pool, "1/A").await.unwrap();
+    record_action(&pool, id, OwnerAction::Failed, T0, 0)
+        .await
+        .unwrap();
+    record_action(&pool, id, OwnerAction::Editorial, T0 + 60, 0)
+        .await
+        .unwrap();
+
+    let actions = get_problem(&pool, id).await.unwrap().actions;
+
+    let seen: Vec<_> = actions
+        .iter()
+        .map(|a| (a.kind.as_str(), a.reason.as_deref(), a.created_at.as_str()))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            ("failed", Some("editorial"), "2023-11-14T22:14:20.000Z"),
+            ("failed", None, "2023-11-14T22:13:20.000Z"),
+        ]
+    );
+}

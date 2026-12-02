@@ -86,6 +86,18 @@ pub struct SubmissionRow {
 pub struct ProblemDetail {
     pub problem: ProblemSummary,
     pub submissions: Vec<SubmissionRow>,
+    /// The owner's own actions, newest first.
+    pub actions: Vec<ActionRow>,
+}
+
+/// One owner action on a problem's detail. "I read the editorial" is a
+/// `failed` action with reason `editorial`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionRow {
+    pub kind: String,
+    pub reason: Option<String>,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -107,13 +119,19 @@ pub enum OwnerAction {
     Unskip,
     /// Until the end of the owner's local day.
     Snooze,
+    /// "I read the editorial": stored as `failed` with reason `editorial`.
+    Editorial,
 }
 
 impl OwnerAction {
+    fn reason(self) -> Option<&'static str> {
+        (self == OwnerAction::Editorial).then_some("editorial")
+    }
+
     fn as_str(self) -> &'static str {
         match self {
             OwnerAction::Solved => "solved",
-            OwnerAction::Failed => "failed",
+            OwnerAction::Failed | OwnerAction::Editorial => "failed",
             OwnerAction::Skip => "skip",
             OwnerAction::Unskip => "unskip",
             OwnerAction::Snooze => "snooze",
@@ -294,9 +312,24 @@ pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
             },
         )
         .collect::<Result<Vec<_>>>()?;
+    let actions = sqlx::query_as::<_, (String, Option<String>, String)>(
+        "SELECT kind, reason, created_at FROM owner_actions
+         WHERE problem_id = ? ORDER BY created_at DESC, id DESC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|(kind, reason, created_at)| ActionRow {
+        kind,
+        reason,
+        created_at,
+    })
+    .collect();
     Ok(ProblemDetail {
         problem,
         submissions,
+        actions,
     })
 }
 
@@ -339,12 +372,13 @@ pub async fn record_action(
 ) -> Result<()> {
     let until = (action == OwnerAction::Snooze).then(|| end_of_local_day(now, utc_offset_secs));
     sqlx::query(
-        "INSERT INTO owner_actions (problem_id, kind, until_at, created_at)
-         VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'),
+        "INSERT INTO owner_actions (problem_id, kind, reason, until_at, created_at)
+         VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'),
                  strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'))",
     )
     .bind(problem_id)
     .bind(action.as_str())
+    .bind(action.reason())
     .bind(until)
     .bind(now)
     .execute(pool)

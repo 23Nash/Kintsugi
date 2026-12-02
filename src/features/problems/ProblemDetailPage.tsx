@@ -3,6 +3,7 @@ import {
   getProblem,
   recordAction,
   toApiError,
+  type ActionRow,
   type SubmissionRow,
 } from "../../lib/api";
 import { LADDER_STEPS } from "../../lib/review";
@@ -66,6 +67,20 @@ const columns: Column<SubmissionRow>[] = [
   },
 ];
 
+const ACTION_LABELS: Record<ActionRow["kind"], string> = {
+  solved: "Solved",
+  failed: "Failed",
+  skip: "Skipped",
+  unskip: "Unskipped",
+  snooze: "Snoozed",
+};
+
+function actionLabel(a: ActionRow): string {
+  return a.reason === "editorial"
+    ? "Read the editorial"
+    : ACTION_LABELS[a.kind];
+}
+
 function formatMemory(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -119,10 +134,18 @@ export function ProblemDetailPage({
 
   const problem = state.status === "ready" ? state.detail.problem : null;
   const submissions = state.status === "ready" ? state.detail.submissions : [];
+  const actions = state.status === "ready" ? state.detail.actions : [];
+  const notice =
+    state.status === "ready" || state.status === "loading"
+      ? state.notice
+      : null;
   const now = new Date();
 
   return (
     <div className="problem-detail">
+      <p role="status" className="ui-visually-hidden">
+        {notice ?? ""}
+      </p>
       <div>
         <Button variant="ghost" size="sm" onClick={onBack}>
           Back to Problems
@@ -188,7 +211,52 @@ export function ProblemDetailPage({
                 Skip
               </Button>
             )}
+            {state.confirmingEditorial ? (
+              <span
+                className="problem-detail__confirm"
+                role="group"
+                aria-label="Confirm editorial"
+              >
+                <span>It counts as a failure now. Record it?</span>
+                <Button
+                  disabled={state.acting !== null}
+                  onClick={() =>
+                    dispatch({ type: "actRequested", action: "editorial" })
+                  }
+                >
+                  Confirm
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => dispatch({ type: "editorialCancelled" })}
+                >
+                  Cancel
+                </Button>
+              </span>
+            ) : (
+              <Button
+                disabled={state.acting !== null}
+                onClick={() => dispatch({ type: "editorialAsked" })}
+              >
+                I read the editorial
+              </Button>
+            )}
           </div>
+          {actions.length > 0 && (
+            <section aria-labelledby="owner-actions-heading">
+              <h2 id="owner-actions-heading">Your actions</h2>
+              <ul className="problem-detail__history">
+                {actions.map((a, i) => (
+                  <li key={`${a.createdAt}-${i}`}>
+                    <span>{actionLabel(a)}</span>{" "}
+                    <time dateTime={a.createdAt}>
+                      {new Date(a.createdAt).toLocaleString()}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {submissions.length === 0 ? (
             <EmptyState title="No submissions">
               Nothing has been submitted for this problem.

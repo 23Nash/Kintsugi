@@ -142,10 +142,19 @@ export type SubmissionRow = {
   memoryBytes: number | null;
 };
 
+/** One owner action. "I read the editorial" is `failed` with reason `editorial`. */
+export type ActionRow = {
+  kind: Exclude<OwnerAction, "editorial">;
+  reason: "editorial" | null;
+  createdAt: string;
+};
+
 export type ProblemDetail = {
   problem: ProblemSummary;
   /** Newest first. */
   submissions: SubmissionRow[];
+  /** The owner's own actions, newest first. */
+  actions: ActionRow[];
 };
 
 export type TodayQueue = {
@@ -155,7 +164,8 @@ export type TodayQueue = {
   dailyCap: number;
 };
 
-export type OwnerAction = "solved" | "failed" | "skip" | "unskip" | "snooze";
+export type OwnerAction =
+  "solved" | "failed" | "skip" | "unskip" | "snooze" | "editorial";
 
 /** The local UTC offset in seconds east of UTC, as the review commands expect. */
 export function utcOffsetSecs(date: Date = new Date()): number {

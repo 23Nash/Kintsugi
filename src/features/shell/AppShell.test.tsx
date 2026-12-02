@@ -144,6 +144,7 @@ describe("AppShell", () => {
     vi.mocked(api.getProblem).mockResolvedValue({
       problem: summary,
       submissions: [],
+      actions: [],
     });
     render(<AppShell />);
     fireEvent.click(await screen.findByRole("button", { name: "Problems" }));

@@ -74,6 +74,7 @@ describe("command wrappers", () => {
     await api.getProblem(5);
     await api.todayQueue();
     await api.recordAction(7, "snooze");
+    await api.recordAction(7, "editorial");
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -91,6 +92,10 @@ describe("command wrappers", () => {
       [
         "record_action",
         { problemId: 7, action: "snooze", utcOffsetSecs: offset },
+      ],
+      [
+        "record_action",
+        { problemId: 7, action: "editorial", utcOffsetSecs: offset },
       ],
     ]);
   });
