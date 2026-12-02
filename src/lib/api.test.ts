@@ -27,6 +27,7 @@ describe("api error kinds", () => {
       "network",
       "rateLimited",
       "upstream",
+      "toolMissing",
       "cancelled",
       "internal",
     ]);

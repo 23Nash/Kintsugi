@@ -28,8 +28,11 @@ pub enum ListenerStatus {
 /// What came of one received body. The shell turns these into events and logs.
 #[derive(Debug, Clone)]
 pub enum Received {
-    /// A folder was created or reused.
-    Folder(Box<Folder>),
+    /// A folder was created or reused. `open_editor` is false for a batch.
+    Folder {
+        folder: Box<Folder>,
+        open_editor: bool,
+    },
     /// The page is not one Kintsugi supports; the text names the URL.
     Rejected(String),
     /// The folder could not be made (disk or database).
@@ -122,7 +125,10 @@ async fn accept(State(shared): State<Arc<Shared>>, body: Bytes) -> StatusCode {
     };
     tokio::spawn(async move {
         let outcome = match receive(&shared.pool, &shared.default_root, &task).await {
-            Ok(folder) => Received::Folder(Box::new(folder)),
+            Ok(folder) => Received::Folder {
+                folder: Box::new(folder),
+                open_editor: task.opens_editor(),
+            },
             Err(Error::Validation { message, .. }) => Received::Rejected(message),
             Err(error) => Received::Failed(format!(
                 "could not make the folder for {}: {error}",

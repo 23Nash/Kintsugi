@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::practice::{Folder, folder_for_problem};
 use crate::settings::{get_settings, track_failures_cutoff};
 use crate::time::{end_of_local_day, iso_from_unix};
 use crate::tracker::Verdict;
@@ -88,6 +89,8 @@ pub struct ProblemDetail {
     pub submissions: Vec<SubmissionRow>,
     /// The owner's own actions, newest first.
     pub actions: Vec<ActionRow>,
+    /// The Solution folder for this problem, if the owner started one.
+    pub folder: Option<Folder>,
 }
 
 /// One owner action on a problem's detail. "I read the editorial" is a
@@ -326,10 +329,12 @@ pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
         created_at,
     })
     .collect();
+    let folder = folder_for_problem(pool, &problem.judge, &problem.external_id).await?;
     Ok(ProblemDetail {
         problem,
         submissions,
         actions,
+        folder,
     })
 }
 

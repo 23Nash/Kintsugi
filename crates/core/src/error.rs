@@ -40,6 +40,10 @@ pub enum Error {
     #[error("the judge is rate limiting requests; try again in a minute")]
     RateLimited,
 
+    /// A tool the app starts (Zed, a JDK) is not installed or not found.
+    #[error("{0}")]
+    ToolMissing(String),
+
     /// The judge answered with an error or something we can't read.
     #[error("{0}")]
     Upstream(String),

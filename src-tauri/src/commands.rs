@@ -13,7 +13,7 @@ use tracker_core::sync::http::ReqwestFetcher;
 use tracker_core::{Health, Pool};
 
 use crate::error::CommandError;
-use crate::practice::{PracticeState, PracticeStatus};
+use crate::practice::{PracticeState, PracticeStatus, ZedStatus};
 use crate::state::{DbState, Judges};
 use crate::sync::{STATUS_EVENT, StartSync, SyncSlot, SyncStatus};
 
@@ -205,6 +205,7 @@ pub async fn practice_status(
     Ok(PracticeStatus {
         listener: practice.listener_status(),
         solutions_root: root,
+        zed: ZedStatus::locate(),
     })
 }
 
@@ -212,6 +213,17 @@ pub async fn practice_status(
 #[tauri::command]
 pub async fn list_folders(db: State<'_, DbState>) -> Result<Vec<Folder>, CommandError> {
     Ok(tracker_core::practice::list_folders(db.pool()?).await?)
+}
+
+/// Opens a Solution folder and its source file in Zed, and returns at once.
+/// A missing Zed is a `toolMissing` error.
+#[tauri::command]
+pub async fn open_in_zed(db: State<'_, DbState>, folder_id: i64) -> Result<(), CommandError> {
+    let folder = tracker_core::practice::folder_by_id(db.pool()?, folder_id).await?;
+    Ok(tracker_core::practice::open_in_zed(
+        std::path::Path::new(&folder.path),
+        &folder.source_file,
+    )?)
 }
 
 /// Sets where new Solution folders go, or restores the default with null.

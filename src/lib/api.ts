@@ -19,6 +19,7 @@ export const API_ERROR_KINDS = [
   "network",
   "rateLimited",
   "upstream",
+  "toolMissing",
   "cancelled",
   "internal",
 ] as const;

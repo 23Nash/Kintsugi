@@ -81,7 +81,7 @@ impl Harness {
 
     async fn next_folder(&mut self) -> Folder {
         match self.next_event().await {
-            Received::Folder(folder) => *folder,
+            Received::Folder { folder, .. } => *folder,
             other => panic!("expected a folder, got {other:?}"),
         }
     }
@@ -124,7 +124,15 @@ fn read(path: &Path) -> String {
 async fn a_codeforces_problem_gets_a_folder_with_template_and_samples() {
     let mut h = harness().await;
     assert_eq!(h.post(payload(URL_954G, "")).await, 200);
-    let folder = h.next_folder().await;
+    let Received::Folder {
+        folder,
+        open_editor,
+    } = h.next_event().await
+    else {
+        panic!("expected a folder");
+    };
+    let folder = *folder;
+    assert!(open_editor, "a single problem opens the editor");
 
     let dir = h.root.join("codeforces").join("954G");
     assert_eq!(Path::new(&folder.path), dir);
@@ -248,13 +256,20 @@ async fn invalid_json_gets_400_and_is_reported() {
 #[tokio::test]
 async fn every_problem_of_a_batch_gets_a_folder() {
     let mut h = harness().await;
-    let batch = r#", "batch": {"id": "b", "size": 2}"#;
+    let batch = "";
     for url in [
         "https://codeforces.com/contest/1950/problem/A",
         "https://codeforces.com/contest/1950/problem/B",
     ] {
-        assert_eq!(h.post(payload(url, batch)).await, 200);
-        h.next_folder().await;
+        assert_eq!(
+            h.post(payload(url, batch).replace(r#""size": 1"#, r#""size": 2"#))
+                .await,
+            200
+        );
+        let Received::Folder { open_editor, .. } = h.next_event().await else {
+            panic!("expected a folder");
+        };
+        assert!(!open_editor, "a batch must not open the editor");
     }
     assert!(h.root.join("codeforces/1950A/Main.java").is_file());
     assert!(h.root.join("codeforces/1950B/Main.java").is_file());

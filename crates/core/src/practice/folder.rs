@@ -79,6 +79,30 @@ pub async fn list_folders(pool: &Pool) -> Result<Vec<Folder>> {
     rows.iter().map(folder_from_row).collect()
 }
 
+/// One folder by id. `NotFound` when there is none.
+pub async fn folder_by_id(pool: &Pool, id: i64) -> Result<Folder> {
+    let row = sqlx::query("SELECT * FROM solution_folders WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(crate::Error::NotFound)?;
+    folder_from_row(&row)
+}
+
+/// The folder for a problem, if the owner started one.
+pub async fn folder_for_problem(
+    pool: &Pool,
+    judge: &str,
+    external_id: &str,
+) -> Result<Option<Folder>> {
+    let row = sqlx::query("SELECT * FROM solution_folders WHERE judge = ? AND external_id = ?")
+        .bind(judge)
+        .bind(external_id)
+        .fetch_optional(pool)
+        .await?;
+    row.as_ref().map(folder_from_row).transpose()
+}
+
 /// Creates the file only when it is missing. Never overwrites, never deletes.
 async fn write_if_missing(path: &Path, contents: &str) -> Result<()> {
     let opened = tokio::fs::OpenOptions::new()
