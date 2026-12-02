@@ -11,5 +11,5 @@ On 2026-12-02 the owner answered 4 review questions that were left open. The own
 
 ## Consequences
 
-- The editorial action needs a schema change, because `owner_actions.kind` has a CHECK constraint that lists every allowed value. A table rebuild rewrites data. A nullable column added to `failed` rows does not. The spec picks one, and the owner approves the migration before it is written (AGENTS.md).
+- The editorial action needs a schema change, because `owner_actions.kind` has a CHECK constraint that lists every allowed value. A table rebuild rewrites data. A nullable column added to `failed` rows does not. On 2026-12-02 the owner chose the nullable column: the action is stored as a `failed` row with its reason set to editorial, and existing rows keep NULL. The migration only adds the column, so it drops and rewrites nothing.
 - Each rule is a change to the fold or the cutoff query. Review state is recomputed on read, so existing data needs no migration.
