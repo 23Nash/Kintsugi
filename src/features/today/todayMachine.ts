@@ -77,6 +77,8 @@ export function noticeFor({ problem, action }: Acting): string {
       return `Snoozed ${problem.name} until tomorrow`;
     case "unskip":
       return `${problem.name} is back in reviews`;
+    case "editorial":
+      return `Recorded that you read the editorial for ${problem.name}`;
   }
 }
 

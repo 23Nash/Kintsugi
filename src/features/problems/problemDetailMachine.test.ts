@@ -9,12 +9,15 @@ import {
 const detail = {
   problem: { id: 1 },
   submissions: [],
+  actions: [],
 } as unknown as ProblemDetail;
 
 const ready: DetailState = {
   status: "ready",
   detail,
   acting: null,
+  confirmingEditorial: false,
+  notice: null,
   actionError: null,
 };
 
@@ -51,6 +54,27 @@ describe("detailReducer", () => {
     ).toBe(acting);
     expect(detailReducer(acting, { type: "acted" })).toEqual({
       status: "loading",
+      notice: null,
+    });
+  });
+
+  it("confirms the editorial before acting, and cancel records nothing", () => {
+    const asked = detailReducer(ready, { type: "editorialAsked" });
+    expect(asked).toMatchObject({ confirmingEditorial: true, acting: null });
+    expect(detailReducer(asked, { type: "editorialCancelled" })).toEqual(ready);
+    const acting = detailReducer(asked, {
+      type: "actRequested",
+      action: "editorial",
+    });
+    expect(acting).toMatchObject({
+      acting: "editorial",
+      confirmingEditorial: false,
+    });
+    const reloading = detailReducer(acting, { type: "acted" });
+    expect(reloading).toMatchObject({ status: "loading" });
+    expect(detailReducer(reloading, { type: "loaded", detail })).toMatchObject({
+      status: "ready",
+      notice: expect.stringContaining("editorial"),
     });
   });
 

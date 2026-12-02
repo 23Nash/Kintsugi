@@ -62,6 +62,7 @@ describe("ProblemDetailPage", () => {
         submission({ id: 2, verdict: "other", rawVerdict: "SKIPPED" }),
         submission({ id: 1, verdict: "time", language: null }),
       ],
+      actions: [],
     });
     open();
 
@@ -84,10 +85,15 @@ describe("ProblemDetailPage", () => {
 
   it("skips a problem and refreshes the detail", async () => {
     vi.mocked(api.getProblem)
-      .mockResolvedValueOnce({ problem: summary({}), submissions: [] })
+      .mockResolvedValueOnce({
+        problem: summary({}),
+        submissions: [],
+        actions: [],
+      })
       .mockResolvedValueOnce({
         problem: summary({ status: "retired" }),
         submissions: [],
+        actions: [],
       });
     vi.mocked(api.recordAction).mockResolvedValue(undefined);
     open();
@@ -103,6 +109,7 @@ describe("ProblemDetailPage", () => {
     vi.mocked(api.getProblem).mockResolvedValue({
       problem: summary({}),
       submissions: [],
+      actions: [],
     });
     vi.mocked(api.recordAction).mockRejectedValue({
       kind: "database",
@@ -126,6 +133,7 @@ describe("ProblemDetailPage", () => {
         submission({ id: 2, timeMs: 46, memoryBytes: 3 * 1024 * 1024 }),
         submission({ id: 1 }),
       ],
+      actions: [],
     });
     open();
 
@@ -138,8 +146,13 @@ describe("ProblemDetailPage", () => {
       .mockResolvedValueOnce({
         problem: summary({ status: "retired" }),
         submissions: [],
+        actions: [],
       })
-      .mockResolvedValueOnce({ problem: summary({}), submissions: [] });
+      .mockResolvedValueOnce({
+        problem: summary({}),
+        submissions: [],
+        actions: [],
+      });
     vi.mocked(api.recordAction).mockResolvedValue(undefined);
     open();
 
@@ -160,10 +173,84 @@ describe("ProblemDetailPage", () => {
     expect(await screen.findByText("Problem not found")).toBeTruthy();
   });
 
+  it("records reading the editorial after a confirm and announces it", async () => {
+    vi.mocked(api.getProblem)
+      .mockResolvedValueOnce({
+        problem: summary({}),
+        submissions: [],
+        actions: [],
+      })
+      .mockResolvedValueOnce({
+        problem: summary({}),
+        submissions: [],
+        actions: [
+          {
+            kind: "failed",
+            reason: "editorial",
+            createdAt: "2026-11-02T10:00:00.000Z",
+          },
+        ],
+      });
+    vi.mocked(api.recordAction).mockResolvedValue(undefined);
+    open();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "I read the editorial" }),
+    );
+    expect(api.recordAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("Read the editorial")).toBeTruthy();
+    expect(api.recordAction).toHaveBeenCalledWith(7, "editorial");
+    expect(screen.getByRole("status").textContent).toContain(
+      "read the editorial",
+    );
+  });
+
+  it("records nothing when the editorial confirm is cancelled", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+      actions: [],
+    });
+    open();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "I read the editorial" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(api.recordAction).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "I read the editorial" }),
+    ).toBeTruthy();
+  });
+
+  it("lists owner actions, with the editorial apart from Failed", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+      actions: [
+        {
+          kind: "failed",
+          reason: "editorial",
+          createdAt: "2026-11-02T10:00:00.000Z",
+        },
+        { kind: "failed", reason: null, createdAt: "2026-11-01T10:00:00.000Z" },
+      ],
+    });
+    open();
+
+    const items = await screen.findAllByRole("listitem");
+    expect(items[0].textContent).toContain("Read the editorial");
+    expect(items[1].textContent).toContain("Failed");
+  });
+
   it("calls onBack", async () => {
     vi.mocked(api.getProblem).mockResolvedValue({
       problem: summary({}),
       submissions: [],
+      actions: [],
     });
     const onBack = vi.fn();
     open(onBack);
