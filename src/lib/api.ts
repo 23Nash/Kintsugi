@@ -289,7 +289,41 @@ export type PracticeStatus = {
   /** The folder root in force: the chosen one, else the default. */
   solutionsRoot: string;
   zed: ZedStatus;
+  jdk: JdkStatus;
 };
+
+/** Whether a JDK 21 or newer was found (JAVA_HOME, then PATH), and its version. */
+export type JdkStatus = {
+  found: boolean;
+  version: string | null;
+  path: string | null;
+};
+
+export type TestStatus =
+  "pass" | "slow" | "fail" | "runtimeError" | "timeout" | "noExpected";
+
+/** One Sample test's result. `expected` is null when the `.out` file is missing. */
+export type TestResult = {
+  number: number;
+  status: TestStatus;
+  input: string;
+  expected: string | null;
+  actual: string;
+  stderr: string;
+  elapsedMs: number;
+};
+
+/** What a Local run of one folder produced. */
+export type RunReport =
+  | { kind: "compileError"; output: string }
+  | { kind: "results"; results: TestResult[] }
+  | { kind: "runsDisabled"; reason: string };
+
+/** A folder and its latest report; the report lives in memory for this launch. */
+export type FolderDetail = { folder: Folder; report: RunReport | null };
+
+/** Payload of `practice://run`. */
+export type FolderReport = { folderId: number; report: RunReport };
 
 /** Whether Zed was found on PATH or in its default install folder. */
 export type ZedStatus = {
@@ -325,6 +359,19 @@ export function listFolders(): Promise<Folder[]> {
   return call<Folder[]>("list_folders");
 }
 
+/** One folder with its latest Local run report, or a null report if none ran yet. */
+export function getFolder(id: number): Promise<FolderDetail> {
+  return call<FolderDetail>("get_folder", { id });
+}
+
+/**
+ * Compiles the folder's source and runs every Sample test. Rejects with
+ * `toolMissing` when no JDK 21 or newer is found. Never changes a problem's state.
+ */
+export function runTests(folderId: number): Promise<RunReport> {
+  return call<RunReport>("run_tests", { folderId });
+}
+
 /** Sets where new Solution folders go (a full path), or restores the default with null. */
 export function setSolutionsRoot(path: string | null): Promise<Settings> {
   return call<Settings>("set_solutions_root", { path });
@@ -340,6 +387,15 @@ export function onPracticeReceived(
   handler: (folder: Folder) => void,
 ): Promise<() => void> {
   return listen<Folder>("practice://received", (event) =>
+    handler(event.payload),
+  );
+}
+
+/** Calls `handler` when a folder has a new Local run report. */
+export function onPracticeRun(
+  handler: (report: FolderReport) => void,
+): Promise<() => void> {
+  return listen<FolderReport>("practice://run", (event) =>
     handler(event.payload),
   );
 }

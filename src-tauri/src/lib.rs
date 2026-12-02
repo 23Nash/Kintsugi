@@ -66,6 +66,8 @@ pub fn run() {
             commands::practice_status,
             commands::list_folders,
             commands::open_in_zed,
+            commands::get_folder,
+            commands::run_tests,
             commands::open_problem_page,
             commands::set_solutions_root,
             commands::set_listener_port,
@@ -113,9 +115,12 @@ fn install_panic_hook() {
 async fn start_practice(app: &tauri::AppHandle, db: &DbState) -> PracticeState {
     let paths = app.path();
     let fallback = paths.app_data_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let root = practice::default_root(paths.document_dir().ok(), fallback);
+    let root = practice::default_root(paths.document_dir().ok(), fallback.clone());
+    let cache = paths
+        .app_cache_dir()
+        .unwrap_or_else(|_| fallback.join("cache"));
     let DbState::Ready(pool) = db else {
-        return PracticeState::unavailable(root);
+        return PracticeState::unavailable(root, cache);
     };
     let port = match tracker_core::settings::get_settings(pool).await {
         Ok(settings) => u16::try_from(settings.listener_port).ok(),
@@ -125,8 +130,8 @@ async fn start_practice(app: &tauri::AppHandle, db: &DbState) -> PracticeState {
         }
     };
     match port {
-        Some(port) => PracticeState::start(app.clone(), pool.clone(), root, port).await,
-        None => PracticeState::unavailable(root),
+        Some(port) => PracticeState::start(app.clone(), pool.clone(), root, cache, port).await,
+        None => PracticeState::unavailable(root, cache),
     }
 }
 

@@ -83,6 +83,8 @@ describe("command wrappers", () => {
     await api.setListenerPort(1400);
     await api.openInZed(9);
     await api.openProblemPage("codeforces", "1950/C");
+    await api.getFolder(9);
+    await api.runTests(9);
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -112,7 +114,25 @@ describe("command wrappers", () => {
       ["set_listener_port", { port: 1400 }],
       ["open_in_zed", { folderId: 9 }],
       ["open_problem_page", { judge: "codeforces", externalId: "1950/C" }],
+      ["get_folder", { id: 9 }],
+      ["run_tests", { folderId: 9 }],
     ]);
+  });
+
+  it("passes run reports to the run handler", async () => {
+    mockedListen.mockResolvedValue(vi.fn());
+    const reports: api.FolderReport[] = [];
+
+    await api.onPracticeRun((r) => reports.push(r));
+    const [name, handler] = mockedListen.mock.calls[0];
+    const payload: api.FolderReport = {
+      folderId: 4,
+      report: { kind: "compileError", output: "boom" },
+    };
+    handler({ event: name, id: 1, payload });
+
+    expect(name).toBe("practice://run");
+    expect(reports).toEqual([payload]);
   });
 
   it("passes practice events to their handlers", async () => {

@@ -6,12 +6,17 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tracker_core::Pool;
-use tracker_core::practice::{Listener, ListenerStatus, Received, locate_zed, open_in_zed};
+use tracker_core::practice::{
+    JdkStatus, Listener, ListenerStatus, Received, Reports, locate_zed, open_in_zed,
+};
 
 /// A Solution folder was created or reused. Payload: the folder.
 pub const RECEIVED_EVENT: &str = "practice://received";
 /// A problem could not become a folder. Payload: a message for the owner.
 pub const REJECTED_EVENT: &str = "practice://rejected";
+
+/// A new report for a folder. Payload: `{ folderId, report }`.
+pub const RUN_EVENT: &str = "practice://run";
 
 const DEFAULT_ROOT_DIR: &str = "Kintsugi Solutions";
 
@@ -24,6 +29,8 @@ pub fn default_root(documents: Option<PathBuf>, fallback: PathBuf) -> PathBuf {
 pub struct PracticeState {
     listener: Option<Arc<Listener>>,
     default_root: PathBuf,
+    cache_dir: PathBuf,
+    reports: Reports,
 }
 
 /// What the Practice screen and Settings show about the listener.
@@ -35,6 +42,8 @@ pub struct PracticeStatus {
     pub solutions_root: String,
     /// Whether Zed was found, and where.
     pub zed: ZedStatus,
+    /// Whether a JDK 21 or newer was found, and its version.
+    pub jdk: JdkStatus,
 }
 
 /// Settings and the Practice screen say whether Zed is installed.
@@ -56,15 +65,23 @@ impl ZedStatus {
 }
 
 impl PracticeState {
-    pub fn unavailable(default_root: PathBuf) -> Self {
+    pub fn unavailable(default_root: PathBuf, cache_dir: PathBuf) -> Self {
         Self {
             listener: None,
             default_root,
+            cache_dir,
+            reports: Reports::default(),
         }
     }
 
     /// Builds the listener and starts it on `port`. A busy port is not fatal.
-    pub async fn start(app: AppHandle, pool: Pool, default_root: PathBuf, port: u16) -> Self {
+    pub async fn start(
+        app: AppHandle,
+        pool: Pool,
+        default_root: PathBuf,
+        cache_dir: PathBuf,
+        port: u16,
+    ) -> Self {
         let listener = Arc::new(Listener::new(
             pool,
             default_root.clone(),
@@ -75,11 +92,23 @@ impl PracticeState {
         Self {
             listener: Some(listener),
             default_root,
+            cache_dir,
+            reports: Reports::default(),
         }
     }
 
     pub fn default_root(&self) -> &PathBuf {
         &self.default_root
+    }
+
+    /// The app cache dir; build dirs for Local runs live under it.
+    pub fn cache_dir(&self) -> &Path {
+        &self.cache_dir
+    }
+
+    /// The latest Local run reports, in memory only.
+    pub fn reports(&self) -> &Reports {
+        &self.reports
     }
 
     pub fn listener_status(&self) -> ListenerStatus {

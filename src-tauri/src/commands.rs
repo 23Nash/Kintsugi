@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
-use tracker_core::practice::Folder;
+use tracker_core::practice::{Folder, FolderReport, JdkStatus, JdkToolchain, RunReport};
 use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
 use tracker_core::sync::codeforces::{self, Codeforces};
@@ -13,7 +13,7 @@ use tracker_core::sync::http::ReqwestFetcher;
 use tracker_core::{Health, Pool};
 
 use crate::error::CommandError;
-use crate::practice::{PracticeState, PracticeStatus, ZedStatus};
+use crate::practice::{PracticeState, PracticeStatus, RUN_EVENT, ZedStatus};
 use crate::state::{DbState, Judges};
 use crate::sync::{STATUS_EVENT, StartSync, SyncSlot, SyncStatus};
 
@@ -202,10 +202,14 @@ pub async fn practice_status(
     let root = settings
         .solutions_root
         .unwrap_or_else(|| practice.default_root().to_string_lossy().into_owned());
+    let jdk = tauri::async_runtime::spawn_blocking(JdkStatus::locate)
+        .await
+        .map_err(|e| tracker_core::Error::Io(std::io::Error::other(e.to_string())))?;
     Ok(PracticeStatus {
         listener: practice.listener_status(),
         solutions_root: root,
         zed: ZedStatus::locate(),
+        jdk,
     })
 }
 
@@ -213,6 +217,58 @@ pub async fn practice_status(
 #[tauri::command]
 pub async fn list_folders(db: State<'_, DbState>) -> Result<Vec<Folder>, CommandError> {
     Ok(tracker_core::practice::list_folders(db.pool()?).await?)
+}
+
+/// A Solution folder with its latest Local run report, if it has run this launch.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderDetail {
+    pub folder: Folder,
+    pub report: Option<RunReport>,
+}
+
+/// One folder and its latest report (kept in memory only).
+#[tauri::command]
+pub async fn get_folder(
+    db: State<'_, DbState>,
+    practice: State<'_, PracticeState>,
+    id: i64,
+) -> Result<FolderDetail, CommandError> {
+    let folder = tracker_core::practice::folder_by_id(db.pool()?, id).await?;
+    let report = practice.reports().get(folder.id);
+    Ok(FolderDetail { folder, report })
+}
+
+/// Compiles the folder's source and runs every Sample test. Keeps the report,
+/// emits `practice://run` and returns it. A missing JDK is `toolMissing`.
+/// Never writes to the database: a Local run changes no problem's state.
+#[tauri::command]
+pub async fn run_tests(
+    app: AppHandle,
+    db: State<'_, DbState>,
+    practice: State<'_, PracticeState>,
+    folder_id: i64,
+) -> Result<RunReport, CommandError> {
+    let folder = tracker_core::practice::folder_by_id(db.pool()?, folder_id).await?;
+    let report = match RunReport::disabled_for(&folder) {
+        Some(disabled) => disabled,
+        None => {
+            let toolchain = tauri::async_runtime::spawn_blocking(JdkToolchain::locate)
+                .await
+                .map_err(|e| tracker_core::Error::Io(std::io::Error::other(e.to_string())))??;
+            let build = tracker_core::practice::build_dir(practice.cache_dir(), folder.id);
+            tracker_core::practice::run_folder(&folder, &toolchain, &build).await?
+        }
+    };
+    practice.reports().set(folder.id, report.clone());
+    let _ = app.emit(
+        RUN_EVENT,
+        FolderReport {
+            folder_id: folder.id,
+            report: report.clone(),
+        },
+    );
+    Ok(report)
 }
 
 /// Opens a Solution folder and its source file in Zed, and returns at once.

@@ -40,6 +40,7 @@ const listening: api.PracticeStatus = {
   listener: { state: "listening", port: 1327 },
   solutionsRoot: "C:\\Users\\me\\Documents\\Kintsugi Solutions",
   zed: { found: true, path: "C:\\Zed\\zed.exe" },
+  jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
 };
 
 const tourist: api.Account = {
@@ -347,12 +348,32 @@ describe("SettingsPage", () => {
     vi.mocked(api.practiceStatus).mockResolvedValue({
       ...listening,
       zed: { found: false, path: null },
+      jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
     });
     render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
 
     expect((await screen.findByText(/Zed not found/)).textContent).toContain(
       "Install Zed",
     );
+  });
+
+  it("shows the JDK version, or says when no JDK 21 is found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    const { unmount } = render(
+      <SettingsPage onAccountAdded={() => {}} dataVersion={0} />,
+    );
+    expect(
+      await screen.findByText("JDK 25.0.1 found: /opt/jdk/bin/javac"),
+    ).toBeTruthy();
+    unmount();
+
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      zed: { found: true, path: "/opt/zed/zed" },
+      jdk: { found: false, version: null, path: null },
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    expect(await screen.findByText(/No JDK 21 or newer found/)).toBeTruthy();
   });
 
   it("saves a solutions folder and resets it to the default", async () => {

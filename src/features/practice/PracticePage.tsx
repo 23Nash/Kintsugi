@@ -1,8 +1,11 @@
 import { useEffect, useReducer } from "react";
 import {
+  getFolder,
   listFolders,
+  onPracticeRun,
   openInZed,
   practiceStatus,
+  runTests,
   toApiError,
 } from "../../lib/api";
 import { Button } from "../../ui/Button/Button";
@@ -13,7 +16,9 @@ import {
   initialPracticeState,
   listenerText,
   practiceReducer,
+  reportSummary,
 } from "./practiceMachine";
+import { RunResults } from "./RunResults";
 import type { PracticeIncoming } from "./usePracticeEvents";
 import "./PracticePage.css";
 
@@ -61,6 +66,63 @@ export function PracticePage({ incoming }: PracticePageProps) {
     };
   }, [opening]);
 
+  const running = state.status === "ready" ? state.running : null;
+  useEffect(() => {
+    if (running === null) return;
+    let cancelled = false;
+    runTests(running).then(
+      (report) => {
+        if (!cancelled)
+          dispatch({ type: "runFinished", folderId: running, report });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "runFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [running]);
+
+  const selectedId = state.status === "ready" ? state.selectedId : null;
+  useEffect(() => {
+    if (selectedId === null) return;
+    let cancelled = false;
+    getFolder(selectedId).then(
+      (detail) => {
+        if (!cancelled && detail.report)
+          dispatch({
+            type: "reportLoaded",
+            folderId: selectedId,
+            report: detail.report,
+          });
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let stop: (() => void) | null = null;
+    onPracticeRun(({ folderId, report }) =>
+      dispatch({ type: "reportReceived", folderId, report }),
+    ).then(
+      (unlisten) => {
+        if (cancelled) unlisten();
+        else stop = unlisten;
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
   useEffect(() => {
     if (!incoming) return;
     dispatch(
@@ -75,6 +137,10 @@ export function PracticePage({ incoming }: PracticePageProps) {
     state.status === "ready"
       ? (folders.find((f) => f.id === state.selectedId) ?? null)
       : null;
+  const report =
+    selected && state.status === "ready"
+      ? state.reports[selected.id]
+      : undefined;
   const message =
     state.status === "ready" || state.status === "loading"
       ? state.message
@@ -90,6 +156,9 @@ export function PracticePage({ incoming }: PracticePageProps) {
           </p>
         )}
       </header>
+      <div className="practice-page__live" aria-live="polite">
+        {report ? reportSummary(report) : ""}
+      </div>
       {message && (
         <p role="alert" className="practice-page__message">
           {message}{" "}
@@ -157,6 +226,15 @@ export function PracticePage({ incoming }: PracticePageProps) {
                   >
                     Open in Zed
                   </Button>
+                  <Button
+                    variant="primary"
+                    disabled={
+                      state.running !== null || selected.runsOffReason !== null
+                    }
+                    onClick={() => dispatch({ type: "runRequested" })}
+                  >
+                    {state.running === selected.id ? "Running�" : "Run tests"}
+                  </Button>
                 </div>
                 <dl className="practice-page__facts">
                   <dt>Judge</dt>
@@ -184,6 +262,9 @@ export function PracticePage({ incoming }: PracticePageProps) {
                   <p className="practice-page__runs-off">
                     Local runs are off: {selected.runsOffReason}.
                   </p>
+                )}
+                {report && report.kind !== "runsDisabled" && (
+                  <RunResults report={report} />
                 )}
               </Card>
             )}
