@@ -8,7 +8,7 @@ use sqlx::sqlite::SqliteRow;
 use tokio::io::AsyncWriteExt;
 
 use super::companion::{Task, map_url};
-use super::template::{CODEFORCES_JAVA, CODEFORCES_SOURCE};
+use super::template::{CODEFORCES_JAVA, hackerrank_java};
 use crate::{Pool, Result};
 
 /// A Solution folder as stored.
@@ -145,7 +145,12 @@ pub async fn receive(pool: &Pool, default_root: &Path, task: &Task) -> Result<Fo
     };
 
     tokio::fs::create_dir_all(&path).await?;
-    write_if_missing(&path.join(CODEFORCES_SOURCE), CODEFORCES_JAVA).await?;
+    let template = if problem.judge == "hackerrank" {
+        hackerrank_java()
+    } else {
+        CODEFORCES_JAVA.to_owned()
+    };
+    write_if_missing(&path.join(problem.source_file), &template).await?;
     for (n, sample) in task.tests.iter().enumerate() {
         let n = n + 1;
         write_if_missing(&path.join(format!("{n}.in")), &sample.input).await?;
@@ -168,7 +173,7 @@ pub async fn receive(pool: &Pool, default_root: &Path, task: &Task) -> Result<Fo
     .bind(&task.name)
     .bind(&task.url)
     .bind(path.to_string_lossy().into_owned())
-    .bind(CODEFORCES_SOURCE)
+    .bind(problem.source_file)
     .bind(task.time_limit.map(|v| v.round() as i64))
     .bind(task.memory_limit.map(|v| v.round() as i64))
     .bind(task.interactive)

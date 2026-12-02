@@ -19,6 +19,19 @@ fn page_url(judge: &str, base_url: &str, external_id: &str) -> Result<String> {
         message: format!("{external_id} is not a {judge} problem id"),
         field: Some("externalId".into()),
     };
+    if judge == "hackerrank" {
+        let slug = !external_id.is_empty()
+            && external_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+        if !slug {
+            return Err(invalid());
+        }
+        return Ok(format!(
+            "{}/challenges/{external_id}/problem",
+            base_url.trim_end_matches('/')
+        ));
+    }
     if judge != "codeforces" {
         return Err(invalid());
     }
@@ -44,6 +57,26 @@ mod tests {
         assert_eq!(url, "https://codeforces.com/problemset/problem/1950/C");
         let url = page_url("codeforces", "https://codeforces.com", "1/A1").unwrap();
         assert_eq!(url, "https://codeforces.com/problemset/problem/1/A1");
+    }
+
+    #[test]
+    fn builds_the_hackerrank_problem_page() {
+        let url = page_url(
+            "hackerrank",
+            "https://www.hackerrank.com/",
+            "solve-me-first",
+        )
+        .unwrap();
+        assert_eq!(
+            url,
+            "https://www.hackerrank.com/challenges/solve-me-first/problem"
+        );
+        for id in ["", "a/b", "a?x=1", "a#b", "..", "a b"] {
+            assert!(
+                page_url("hackerrank", "https://www.hackerrank.com", id).is_err(),
+                "{id}"
+            );
+        }
     }
 
     #[test]

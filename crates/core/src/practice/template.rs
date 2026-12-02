@@ -1,8 +1,5 @@
 //! The source file written into a new Solution folder.
 
-/// File name of the Codeforces source.
-pub const CODEFORCES_SOURCE: &str = "Main.java";
-
 /// Fast input and output: `BufferedReader` with `StringTokenizer`, `PrintWriter`.
 pub const CODEFORCES_JAVA: &str = r#"import java.io.*;
 import java.util.*;
@@ -28,3 +25,26 @@ public class Main {
     }
 }
 "#;
+
+/// The same fast I/O under the class name `Solution`, which HackerRank's Java
+/// judge expects.
+pub fn hackerrank_java() -> String {
+    CODEFORCES_JAVA.replacen("public class Main", "public class Solution", 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CODEFORCES_JAVA, hackerrank_java};
+
+    #[test]
+    fn the_hackerrank_template_is_solution_with_the_same_io() {
+        let source = hackerrank_java();
+        assert!(source.contains("public class Solution"));
+        assert!(!source.contains("class Main"));
+        assert_eq!(
+            source.replace("Solution", "Main"),
+            CODEFORCES_JAVA,
+            "only the class name differs"
+        );
+    }
+}

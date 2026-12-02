@@ -25,6 +25,8 @@ export type PracticeState =
       listener: ListenerStatus;
       /** The folder being opened in Zed, while the request is in flight. */
       opening: number | null;
+      /** The folder whose problem page is being opened on the judge. */
+      openingJudge: number | null;
       /** The folder whose tests are running, while the request is in flight. */
       running: number | null;
       /** The latest Local run report per folder id, kept for this launch only. */
@@ -43,6 +45,9 @@ export type PracticeEvent =
   | { type: "openRequested" }
   | { type: "opened" }
   | { type: "openFailed"; error: ApiError }
+  | { type: "judgeRequested" }
+  | { type: "judgeOpened" }
+  | { type: "judgeFailed"; error: ApiError }
   | { type: "runRequested" }
   | { type: "runFinished"; folderId: number; report: RunReport }
   | { type: "runFailed"; error: ApiError }
@@ -82,6 +87,7 @@ export function practiceReducer(
             selectedId: state.received?.id ?? folders[0]?.id ?? null,
             listener: event.listener,
             opening: null,
+            openingJudge: null,
             running: null,
             reports: {},
             message: state.message,
@@ -123,6 +129,18 @@ export function practiceReducer(
           return { ...state, opening: null };
         case "openFailed":
           return { ...state, opening: null, message: event.error.message };
+        case "judgeRequested":
+          return state.selectedId === null || state.openingJudge !== null
+            ? state
+            : { ...state, openingJudge: state.selectedId, message: null };
+        case "judgeOpened":
+          return { ...state, openingJudge: null };
+        case "judgeFailed":
+          return {
+            ...state,
+            openingJudge: null,
+            message: event.error.message,
+          };
         case "runRequested":
           return state.selectedId === null || state.running !== null
             ? state

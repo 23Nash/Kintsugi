@@ -18,6 +18,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     listFolders: vi.fn(),
     practiceStatus: vi.fn(),
     openInZed: vi.fn(),
+    openProblemPage: vi.fn(),
     getFolder: vi.fn(),
     runTests: vi.fn(),
     onPracticeRun: vi.fn(),
@@ -169,6 +170,33 @@ describe("PracticePage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open in Zed" }));
 
     await waitFor(() => expect(api.openInZed).toHaveBeenCalledWith(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("opens a HackerRank folder's problem page on its judge", async () => {
+    vi.mocked(api.listFolders).mockResolvedValue([
+      folder(1, {
+        judge: "hackerrank",
+        externalId: "solve-me-first",
+        sourceFile: "Solution.java",
+      }),
+    ]);
+    vi.mocked(api.practiceStatus).mockResolvedValue(
+      status({ state: "listening", port: 1327 }),
+    );
+    vi.mocked(api.openProblemPage).mockResolvedValue(undefined);
+
+    render(<PracticePage incoming={null} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open on judge" }),
+    );
+
+    await waitFor(() =>
+      expect(api.openProblemPage).toHaveBeenCalledWith(
+        "hackerrank",
+        "solve-me-first",
+      ),
+    );
     expect(screen.queryByRole("alert")).toBeNull();
   });
 

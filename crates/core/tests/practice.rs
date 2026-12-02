@@ -160,6 +160,44 @@ async fn a_codeforces_problem_gets_a_folder_with_template_and_samples() {
 }
 
 #[tokio::test]
+async fn a_hackerrank_problem_gets_a_solution_folder_and_no_problems_row() {
+    let mut h = harness().await;
+    let url = "https://www.hackerrank.com/challenges/solve-me-first/problem";
+    assert_eq!(h.post(payload(url, "")).await, 200);
+    let folder = h.next_folder().await;
+
+    let dir = h.root.join("hackerrank").join("solve-me-first");
+    assert_eq!(Path::new(&folder.path), dir);
+    let source = read(&dir.join("Solution.java"));
+    assert!(source.contains("public class Solution"));
+    assert!(source.contains("BufferedReader"));
+    assert!(source.contains("StringTokenizer"));
+    assert!(source.contains("PrintWriter"));
+    assert!(!dir.join("Main.java").exists());
+    assert_eq!(read(&dir.join("1.in")), "5 0 6\n5 4 3 4 9\n");
+    assert_eq!(folder.judge, "hackerrank");
+    assert_eq!(folder.external_id, "solve-me-first");
+    assert_eq!(folder.source_file, "Solution.java");
+    assert_eq!(folder.runs_off_reason, None);
+    assert_eq!(list_folders(&h.pool).await.unwrap(), vec![folder]);
+
+    let problems: i64 = ok(sqlx::query_scalar("SELECT COUNT(*) FROM problems")
+        .fetch_one(&h.pool)
+        .await);
+    assert_eq!(problems, 0, "practice only: no review state");
+
+    let contest = "https://www.hackerrank.com/contests/week-1/challenges/solve-me-first";
+    assert_eq!(h.post(payload(contest, "")).await, 200);
+    assert_eq!(h.next_folder().await.external_id, "solve-me-first");
+    assert_eq!(ok(list_folders(&h.pool).await).len(), 1, "same folder");
+
+    let page =
+        ok(tracker_core::practice::problem_page_url(&h.pool, "hackerrank", "solve-me-first").await);
+    assert_eq!(page, url);
+    h.cleanup();
+}
+
+#[tokio::test]
 async fn the_other_codeforces_url_shapes_map_to_the_same_folder_name() {
     let mut h = harness().await;
     for url in [
