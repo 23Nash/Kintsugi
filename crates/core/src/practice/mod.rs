@@ -9,6 +9,7 @@ mod page;
 mod run;
 mod template;
 mod toolchain;
+mod watch;
 mod zed;
 
 pub use companion::{ProblemRef, Sample, Task, map_url};
@@ -26,4 +27,5 @@ pub use toolchain::{
     RunOutput, Toolchain, compile_command, find_jdk, jdk_candidates, locate_jdk,
     parse_javac_version, run_command,
 };
+pub use watch::{DEBOUNCE, RunFn, RunQueue, Watcher};
 pub use zed::{ZedCommand, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command};
