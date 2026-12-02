@@ -164,11 +164,26 @@ export type ProblemDetail = {
   folder: Folder | null;
 };
 
+/** A catalogue problem the owner has not submitted. */
+export type Suggestion = {
+  judge: string;
+  externalId: string;
+  name: string;
+  rating: number;
+  solvedCount: number;
+  /** A Solution folder exists for it. */
+  started: boolean;
+};
+
 export type TodayQueue = {
   items: ProblemSummary[];
   more: number;
   doneToday: number;
   dailyCap: number;
+  /** Not part of the queue or the daily cap. */
+  suggestions: Suggestion[];
+  /** When the problem list was last fetched; null if never. */
+  catalogueFetchedAt: string | null;
 };
 
 export type OwnerAction =
@@ -288,6 +303,17 @@ export type ZedStatus = {
  */
 export function openInZed(folderId: number): Promise<void> {
   return call<void>("open_in_zed", { folderId });
+}
+
+/**
+ * Opens the problem's page on its judge in the browser. Rust builds the URL;
+ * only the judge and the problem id are passed.
+ */
+export function openProblemPage(
+  judge: string,
+  externalId: string,
+): Promise<void> {
+  return call<void>("open_problem_page", { judge, externalId });
 }
 
 export function practiceStatus(): Promise<PracticeStatus> {

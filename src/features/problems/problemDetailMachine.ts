@@ -12,6 +12,8 @@ export type DetailState =
       confirmingEditorial: boolean;
       /** Zed is being asked to open this problem's Solution folder. */
       openingZed: boolean;
+      /** The problem's page on the judge is being opened in the browser. */
+      openingJudge: boolean;
       notice: string | null;
       /** The last action failure, shown beside the detail. */
       actionError: ApiError | null;
@@ -29,6 +31,9 @@ export type DetailEvent =
   | { type: "zedRequested" }
   | { type: "zedOpened" }
   | { type: "zedFailed"; error: ApiError }
+  | { type: "judgeRequested" }
+  | { type: "judgeOpened" }
+  | { type: "judgeFailed"; error: ApiError }
   | { type: "acted" }
   | { type: "actFailed"; error: ApiError };
 
@@ -55,6 +60,7 @@ export function detailReducer(
             acting: null,
             confirmingEditorial: false,
             openingZed: false,
+            openingJudge: false,
             notice: state.notice,
             actionError: null,
           }
@@ -93,6 +99,18 @@ export function detailReducer(
     case "zedFailed":
       return state.status === "ready"
         ? { ...state, openingZed: false, actionError: event.error }
+        : state;
+    case "judgeRequested":
+      return state.status === "ready" && !state.openingJudge
+        ? { ...state, openingJudge: true, actionError: null }
+        : state;
+    case "judgeOpened":
+      return state.status === "ready"
+        ? { ...state, openingJudge: false }
+        : state;
+    case "judgeFailed":
+      return state.status === "ready"
+        ? { ...state, openingJudge: false, actionError: event.error }
         : state;
     case "acted":
       // Refresh the detail so the status reflects the action.

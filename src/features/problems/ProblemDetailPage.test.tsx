@@ -16,6 +16,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     getProblem: vi.fn(),
     recordAction: vi.fn(),
     openInZed: vi.fn(),
+    openProblemPage: vi.fn(),
   };
 });
 
@@ -93,6 +94,25 @@ describe("ProblemDetailPage", () => {
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[0].textContent).toContain("Accepted");
     expect(rows[2].textContent).toContain("Time limit");
+  });
+
+  it("opens the problem's page on the judge", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({}),
+      submissions: [],
+      actions: [],
+      folder: null,
+    });
+    vi.mocked(api.openProblemPage).mockResolvedValue(undefined);
+    open();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open on judge" }),
+    );
+
+    await waitFor(() =>
+      expect(api.openProblemPage).toHaveBeenCalledWith("codeforces", "1950/C"),
+    );
   });
 
   it("offers Open in Zed only when a Solution folder exists", async () => {

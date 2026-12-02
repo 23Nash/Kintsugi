@@ -82,6 +82,7 @@ describe("command wrappers", () => {
     await api.setSolutionsRoot(null);
     await api.setListenerPort(1400);
     await api.openInZed(9);
+    await api.openProblemPage("codeforces", "1950/C");
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -110,6 +111,7 @@ describe("command wrappers", () => {
       ["set_solutions_root", { path: null }],
       ["set_listener_port", { port: 1400 }],
       ["open_in_zed", { folderId: 9 }],
+      ["open_problem_page", { judge: "codeforces", externalId: "1950/C" }],
     ]);
   });
 

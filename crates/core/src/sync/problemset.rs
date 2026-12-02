@@ -9,7 +9,7 @@ use crate::{Pool, Result};
 /// The catalogue is stale after this many seconds.
 const MAX_AGE_SECS: i64 = 24 * 3600;
 /// Key in `fetch_record`.
-const SOURCE: &str = "codeforces.problemset";
+pub const SOURCE: &str = "codeforces.problemset";
 
 /// What [`refresh_problemset`] did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

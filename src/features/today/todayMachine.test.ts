@@ -22,6 +22,8 @@ const queue: TodayQueue = {
   more: 0,
   doneToday: 0,
   dailyCap: 3,
+  suggestions: [],
+  catalogueFetchedAt: null,
 };
 
 const ready = todayReducer(initialTodayState, { type: "loaded", queue });
@@ -173,5 +175,42 @@ describe("actOnSelected", () => {
         action: "solved",
       }),
     ).toBe(initialTodayState);
+  });
+
+  it("starts one suggestion at a time and never selects it with J/K", () => {
+    const suggestion = {
+      judge: "codeforces",
+      externalId: "9/A",
+      name: "Watermelon",
+      rating: 800,
+      solvedCount: 5,
+      started: false,
+    };
+    const withSuggestion = todayReducer(initialTodayState, {
+      type: "loaded",
+      queue: { ...queue, suggestions: [suggestion, suggestion] },
+    });
+
+    const moved = todayReducer(withSuggestion, {
+      type: "selectMoved",
+      delta: 1,
+    });
+    expect(moved.selected).toBe(0);
+
+    const starting = todayReducer(withSuggestion, {
+      type: "startRequested",
+      suggestion,
+    });
+    expect(starting.starting).toBe(suggestion);
+    expect(todayReducer(starting, { type: "startRequested", suggestion })).toBe(
+      starting,
+    );
+    expect(todayReducer(starting, { type: "started" }).starting).toBeNull();
+    const failed = todayReducer(starting, {
+      type: "startFailed",
+      error: { kind: "unknown", message: "no browser" },
+    });
+    expect(failed.starting).toBeNull();
+    expect(failed.error?.message).toBe("no browser");
   });
 });

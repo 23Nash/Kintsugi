@@ -2,6 +2,7 @@ import { useEffect, useReducer } from "react";
 import {
   getProblem,
   openInZed,
+  openProblemPage,
   recordAction,
   toApiError,
   type ActionRow,
@@ -133,6 +134,25 @@ export function ProblemDetailPage({
     };
   }, [acting, problemId]);
 
+  const openingJudge = state.status === "ready" && state.openingJudge;
+  const judgeProblem = state.status === "ready" ? state.detail.problem : null;
+  useEffect(() => {
+    if (!openingJudge || !judgeProblem) return;
+    let cancelled = false;
+    openProblemPage(judgeProblem.judge, judgeProblem.externalId).then(
+      () => {
+        if (!cancelled) dispatch({ type: "judgeOpened" });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "judgeFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [openingJudge, judgeProblem]);
+
   const zedFolderId =
     state.status === "ready" && state.openingZed
       ? (state.detail.folder?.id ?? null)
@@ -214,6 +234,12 @@ export function ProblemDetailPage({
             </p>
           )}
           <div className="problem-detail__actions">
+            <Button
+              disabled={state.openingJudge}
+              onClick={() => dispatch({ type: "judgeRequested" })}
+            >
+              Open on judge
+            </Button>
             {state.detail.folder && (
               <Button
                 disabled={state.openingZed}
