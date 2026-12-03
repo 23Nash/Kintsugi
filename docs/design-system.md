@@ -204,6 +204,7 @@ WCAG 2 ratios, computed from the hex values. Text needs 4.5:1; control outlines,
 | `Tabs`            | `items`, `label`, controlled `value` or `defaultValue`, `onChange`; arrows, Home, End                                                                                 |
 | `EmptyState`      | `title`, children as one line, `icon`, `action`                                                                                                                       |
 | `Spinner`         | `label`, `showLabel`, `size`, `announce` (role status; turn off when another region announces)                                                                        |
+| `Meter`           | `value`, `max`, `min`, `reference` (tick on the same scale), `label` (required text equivalent), `muted`                                                              |
 | `Tooltip`         | `content`, one focusable child, `placement` top or bottom; hover after 400ms, focus at once, Escape hides                                                             |
 
 Keyboard: every control is a native button, input or select, or follows the WAI-ARIA pattern (Tabs). Focus shows `--focus-ring` on `:focus-visible` only.
