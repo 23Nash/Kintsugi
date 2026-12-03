@@ -20,6 +20,8 @@ vi.mock("../../lib/api", async (importOriginal) => {
     getSettings: vi.fn(),
     setTrackFailuresSince: vi.fn(),
     setDailyCap: vi.fn(),
+    setLevelOverride: vi.fn(),
+    getTopicReport: vi.fn(),
     practiceStatus: vi.fn(),
     setSolutionsRoot: vi.fn(),
     setListenerPort: vi.fn(),
@@ -34,6 +36,7 @@ const defaults: api.Settings = {
   effectiveTrackFailuresSince: "2026-11-30T00:00:00.000Z",
   solutionsRoot: null,
   listenerPort: 1327,
+  levelOverride: null,
 };
 
 const listening: api.PracticeStatus = {
@@ -52,7 +55,20 @@ const tourist: api.Account = {
   lastError: null,
 };
 
+const emptyReport: api.TopicReport = {
+  level: 1340,
+  levelSource: "inferred",
+  inferredLevel: 1340,
+  topics: [],
+  bands: [],
+  comfortCeiling: null,
+  leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+  unmappedTags: 0,
+  catalogueFetchedAt: null,
+};
+
 beforeEach(() => {
+  vi.mocked(api.getTopicReport).mockResolvedValue(emptyReport);
   vi.mocked(api.health).mockResolvedValue({ appliedMigrations: 7 });
   vi.mocked(api.getSettings).mockResolvedValue(defaults);
   vi.mocked(api.practiceStatus).mockResolvedValue(listening);
@@ -404,5 +420,74 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(api.setSolutionsRoot).toHaveBeenLastCalledWith(null),
     );
+  });
+
+  it("shows the worked-out level as the placeholder of an empty level field", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    const field = (await screen.findByLabelText(
+      "Your level",
+    )) as HTMLInputElement;
+
+    expect(field.value).toBe("");
+    expect(field.placeholder).toBe("1340");
+  });
+
+  it("saves a level and clears it with an empty field", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.setLevelOverride).mockResolvedValueOnce({
+      ...defaults,
+      levelOverride: 1450,
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const field = (await screen.findByLabelText(
+      "Your level",
+    )) as HTMLInputElement;
+
+    fireEvent.change(field, { target: { value: "1450" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save your level" }));
+    await waitFor(() =>
+      expect(api.setLevelOverride).toHaveBeenCalledWith(1450),
+    );
+    await waitFor(() => expect(field.value).toBe("1450"));
+
+    vi.mocked(api.setLevelOverride).mockResolvedValueOnce(defaults);
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save your level" }));
+    await waitFor(() =>
+      expect(api.setLevelOverride).toHaveBeenLastCalledWith(null),
+    );
+  });
+
+  it("shows an out-of-range level on the field", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.setLevelOverride).mockRejectedValue({
+      kind: "validation",
+      message: "the level must be between 0 and 4000",
+      field: "levelOverride",
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const field = await screen.findByLabelText("Your level");
+
+    fireEvent.change(field, { target: { value: "5000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save your level" }));
+
+    expect(
+      await screen.findByText("the level must be between 0 and 4000"),
+    ).toBeTruthy();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("rejects text that is not a whole number without saving", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const field = await screen.findByLabelText("Your level");
+
+    fireEvent.change(field, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save your level" }));
+
+    expect(await screen.findByText(/whole number from 0 to 4000/)).toBeTruthy();
+    expect(api.setLevelOverride).not.toHaveBeenCalled();
   });
 });

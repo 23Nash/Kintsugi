@@ -92,6 +92,8 @@ export type Settings = {
   solutionsRoot: string | null;
   /** Port of the Competitive Companion listener on 127.0.0.1, 1024 to 65535. */
   listenerPort: number;
+  /** The owner's own overall level, 0 to 4000, or null to use the worked-out one. */
+  levelOverride: number | null;
 };
 
 export type SyncStatus = {
@@ -217,8 +219,11 @@ export type RatingBand = {
 };
 
 export type TopicReport = {
+  /** The level in force: the override if set, else the worked-out one. */
   level: number;
   levelSource: "inferred" | "override";
+  /** The level worked out from first attempts, even while overridden. */
+  inferredLevel: number;
   /** Weakest first; topics without enough data last. */
   topics: TopicRow[];
   /** Lowest band first; bands without attempts are omitted. */
@@ -259,6 +264,11 @@ export function getSettings(): Promise<Settings> {
 
 export function setDailyCap(cap: number): Promise<Settings> {
   return call<Settings>("set_daily_cap", { cap });
+}
+
+/** Sets the overall level (0 to 4000), or clears it with null. */
+export function setLevelOverride(level: number | null): Promise<Settings> {
+  return call<Settings>("set_level_override", { level });
 }
 
 /** Sets the date (`YYYY-MM-DD`), or restores the default with null. */

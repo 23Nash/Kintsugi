@@ -20,6 +20,7 @@ const row: TopicRow = {
 const report: TopicReport = {
   level: 1500,
   levelSource: "inferred",
+  inferredLevel: 1500,
   topics: [row],
   bands: [],
   comfortCeiling: null,

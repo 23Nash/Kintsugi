@@ -31,6 +31,7 @@ function report(partial: Partial<api.TopicReport>): api.TopicReport {
   return {
     level: 1500,
     levelSource: "inferred",
+    inferredLevel: 1500,
     topics: [],
     bands: [],
     comfortCeiling: null,
@@ -42,6 +43,36 @@ function report(partial: Partial<api.TopicReport>): api.TopicReport {
 }
 
 describe("TopicsPage", () => {
+  it("says whether the level is worked out or set by you", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValueOnce(
+      report({ level: 1500, levelSource: "inferred", topics: [topic({})] }),
+    );
+    const first = render(<TopicsPage dataVersion={0} />);
+    expect(
+      (await screen.findByText(/^Your level:/)).textContent?.replace(
+        /\s+/g,
+        " ",
+      ),
+    ).toBe("Your level: 1500 (worked out from your first attempts)");
+    first.unmount();
+
+    vi.mocked(api.getTopicReport).mockResolvedValueOnce(
+      report({
+        level: 1800,
+        levelSource: "override",
+        inferredLevel: 1500,
+        topics: [topic({})],
+      }),
+    );
+    render(<TopicsPage dataVersion={0} />);
+    expect(
+      (await screen.findByText(/^Your level:/)).textContent?.replace(
+        /\s+/g,
+        " ",
+      ),
+    ).toBe("Your level: 1800 (set by you)");
+  });
+
   it("lists topics with level, uncertainty, count and markers", async () => {
     vi.mocked(api.getTopicReport).mockResolvedValue(
       report({
