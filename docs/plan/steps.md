@@ -208,6 +208,8 @@ LeetCode comes after M4c, as its own step: a `class Solution` template and a run
 
 ## M5: Weak topics
 
+**Spec:** [#50](https://github.com/23Nash/Kintsugi/issues/50)
+
 **Goal:** show which topics hold you back.
 
 1. **Topic level estimate.** Your level per topic, based on the ratings of problems you solved or failed.
@@ -259,7 +261,7 @@ Each lists a suggested default. A step that depends on an unanswered decision wa
 7. **Is the repo public?** Answered: yes, so the Windows CI job is free and stays in M7. See [ADR 0002](../adr/0002-windows-ci-in-m7.md).
 8. **Allow `codeforces.com` and `v2.tauri.app` for cloud sessions?** Otherwise you record the API fixtures locally.
 9. **If the default TLS library won't build on Windows, use `ring`?** Default: yes.
-10. **Topic level: use your live Codeforces rating, or work it out from your solves?** Default: worked out, with a manual override in settings.
+10. **Topic level: use your live Codeforces rating, or work it out from your solves?** Answered: worked out, with a manual override in settings ([ADR 0007](../adr/0007-weak-topics-level-and-practice-next.md)).
 11. **Include AtCoder in topic stats?** Default: no, until you tag its problems.
 12. **Add an "Open on judge" button?** Answered: yes. The practice flow opens judge pages in the browser ([ADR 0005](../adr/0005-practice-flow-in-own-editor.md)).
 13. **Count gym, virtual and practice submissions?** Default: yes, all the same.
