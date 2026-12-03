@@ -70,11 +70,10 @@ fn client(api: &FakeApi) -> Codeforces<&FakeApi> {
     Codeforces::with_base_url(api, "http://fake/api").with_spacing(Duration::ZERO, Duration::ZERO)
 }
 
-async fn catalogue_rows(pool: &tracker_core::Pool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM problemset")
+async fn catalogue_rows(pool: &tracker_core::Pool) -> Result<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM problemset")
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await?)
 }
 
 #[tokio::test]
@@ -89,7 +88,7 @@ async fn the_catalogue_refresh_runs_after_the_account_loop() {
     assert_eq!(api.calls(), ["user.status", "problemset.problems"]);
     assert_eq!(outcome, tracker_core::sync::SyncOutcome::default());
     assert_eq!(progress.last().map(|p| p.inserted), Some(1));
-    assert!(catalogue_rows(&pool).await > 0);
+    assert!(catalogue_rows(&pool).await.unwrap() > 0);
 }
 
 #[tokio::test]
@@ -101,7 +100,7 @@ async fn the_catalogue_refresh_runs_with_no_accounts() {
 
     assert_eq!(api.calls(), ["problemset.problems"]);
     assert!(outcome.errors.is_empty() && outcome.warnings.is_empty());
-    assert!(catalogue_rows(&pool).await > 0);
+    assert!(catalogue_rows(&pool).await.unwrap() > 0);
 }
 
 #[tokio::test]
@@ -120,5 +119,5 @@ async fn a_failed_refresh_is_a_warning_and_the_sync_result_stays() {
         .await
         .unwrap();
     assert_eq!(submissions, 1);
-    assert_eq!(catalogue_rows(&pool).await, 0);
+    assert_eq!(catalogue_rows(&pool).await.unwrap(), 0);
 }
