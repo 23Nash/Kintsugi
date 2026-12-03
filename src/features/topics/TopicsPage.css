@@ -36,6 +36,10 @@
   border-bottom: 1px solid var(--border);
 }
 
+.topics-page__row {
+  cursor: pointer;
+}
+
 .topics-page__row:focus-visible {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: calc(var(--focus-width) * -1);

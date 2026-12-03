@@ -23,6 +23,8 @@ import "./TopicsPage.css";
 export type TopicsPageProps = {
   /** Changes when a sync finishes; the report reloads. */
   dataVersion: number;
+  /** Called with the topic when its row is clicked or Enter is pressed on it. */
+  onOpenTopic: (topic: string) => void;
 };
 
 /** Rating scale the topic bars share; levels outside it clamp. */
@@ -73,7 +75,7 @@ function footnote(report: TopicReport): string {
   return `${left}${count(report.unmappedTags, "unmapped tags")}.`;
 }
 
-export function TopicsPage({ dataVersion }: TopicsPageProps) {
+export function TopicsPage({ dataVersion, onOpenTopic }: TopicsPageProps) {
   const [state, dispatch] = useReducer(topicsReducer, initialTopicsState);
 
   useEffect(() => {
@@ -163,6 +165,10 @@ export function TopicsPage({ dataVersion }: TopicsPageProps) {
                   }
                   tabIndex={0}
                   aria-label={describeTopic(row)}
+                  onClick={() => onOpenTopic(row.topic)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") onOpenTopic(row.topic);
+                  }}
                 >
                   <span className="topics-page__topic">{row.topic}</span>
                   <span className="topics-page__level" aria-hidden="true">
