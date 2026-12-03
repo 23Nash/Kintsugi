@@ -35,6 +35,7 @@ function problem(partial: Partial<api.ProblemSummary>): api.ProblemSummary {
     lastSubmittedAt: null,
     dueAt: null,
     reviewStep: null,
+    topics: [],
     ...partial,
   };
 }
@@ -74,6 +75,28 @@ describe("ProblemsPage filtering", () => {
     expect(rows).toHaveLength(2);
     expect(rows[1].textContent).toContain("Beta");
     expect(screen.getByText("3 problems · 2 broken · 0 repaired")).toBeTruthy();
+  });
+
+  it("shows topics and filters by topic together with status", async () => {
+    vi.mocked(api.listProblems).mockResolvedValue([
+      problem({ id: 1, name: "Alpha", status: "broken", topics: ["dp"] }),
+      problem({ id: 2, name: "Beta", status: "solved", topics: ["dp"] }),
+      problem({ id: 3, name: "Gamma", status: "broken", topics: ["graphs"] }),
+    ]);
+    render(<Harness dataVersion={0} />);
+    const table = await screen.findByRole("table", { name: "Problems" });
+    expect(within(table).getByText("graphs")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Topic"), {
+      target: { value: "dp" },
+    });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText("Status"), {
+      target: { value: "broken" },
+    });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    expect(rows[1].textContent).toContain("Alpha");
   });
 
   it("searches name or id case-insensitively", async () => {

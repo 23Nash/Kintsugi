@@ -17,6 +17,7 @@ function settings(partial: Partial<Settings> = {}): Settings {
     effectiveTrackFailuresSince: null,
     solutionsRoot: null,
     listenerPort: 1327,
+    levelOverride: null,
     ...partial,
   };
 }

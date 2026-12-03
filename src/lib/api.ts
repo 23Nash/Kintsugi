@@ -92,6 +92,8 @@ export type Settings = {
   solutionsRoot: string | null;
   /** Port of the Competitive Companion listener on 127.0.0.1, 1024 to 65535. */
   listenerPort: number;
+  /** The owner's own overall level, 0 to 4000, or null to use the worked-out one. */
+  levelOverride: number | null;
 };
 
 export type SyncStatus = {
@@ -125,6 +127,8 @@ export type ProblemSummary = {
   dueAt: string | null;
   /** 1-based review number on the ladder, while one is scheduled. */
   reviewStep: number | null;
+  /** Topics from the catalogue tags, sorted. Empty off the catalogue. */
+  topics: string[];
 };
 
 export type SubmissionVerdict =
@@ -188,6 +192,60 @@ export type TodayQueue = {
   catalogueFetchedAt: string | null;
 };
 
+export type TopicRow = {
+  topic: string;
+  level: number;
+  se: number;
+  /** Problems behind the estimate. */
+  n: number;
+  nEff: number;
+  /** Overall level minus this topic's level. */
+  gap: number;
+  weak: boolean;
+  enoughData: boolean;
+};
+
+export type RatingBand = {
+  /** First rating in the band, e.g. 1000 for 1000-1199. */
+  low: number;
+  high: number;
+  /** First attempts in the band. */
+  n: number;
+  /** Of those, solved cleanly. */
+  clean: number;
+  cleanRate: number;
+  /** 95% Wilson lower bound of the clean rate. */
+  lowerBound: number;
+};
+
+/** Problems to practice for one weak topic. */
+export type PracticeNext = {
+  topic: string;
+  /** At most 3; empty when the catalogue has no match. */
+  problems: Suggestion[];
+};
+
+export type TopicReport = {
+  /** The level in force: the override if set, else the worked-out one. */
+  level: number;
+  levelSource: "inferred" | "override";
+  /** The level worked out from first attempts, even while overridden. */
+  inferredLevel: number;
+  /** Weakest first; topics without enough data last. */
+  topics: TopicRow[];
+  /** Lowest band first; bands without attempts are omitted. */
+  bands: RatingBand[];
+  /** Start of the highest band with a lower bound of at least 0.5; null if none. */
+  comfortCeiling: number | null;
+  /** For the 2 weakest Weak topics. */
+  practiceNext: PracticeNext[];
+  leftOut: { unrated: number; notInCatalogue: number; otherJudge: number };
+  /** Distinct tags with no topic, over attempted, rated, catalogued Codeforces problems. */
+  unmappedTags: number;
+  /** When the problem list was last fetched; null if never. */
+  catalogueFetchedAt: string | null;
+};
+
 export type OwnerAction =
   "solved" | "failed" | "skip" | "unskip" | "snooze" | "editorial";
 
@@ -215,6 +273,11 @@ export function getSettings(): Promise<Settings> {
 
 export function setDailyCap(cap: number): Promise<Settings> {
   return call<Settings>("set_daily_cap", { cap });
+}
+
+/** Sets the overall level (0 to 4000), or clears it with null. */
+export function setLevelOverride(level: number | null): Promise<Settings> {
+  return call<Settings>("set_level_override", { level });
 }
 
 /** Sets the date (`YYYY-MM-DD`), or restores the default with null. */
@@ -249,6 +312,10 @@ export function getProblem(id: number): Promise<ProblemDetail> {
 
 export function todayQueue(): Promise<TodayQueue> {
   return call<TodayQueue>("today_queue", { utcOffsetSecs: utcOffsetSecs() });
+}
+
+export function getTopicReport(): Promise<TopicReport> {
+  return call<TopicReport>("get_topic_report");
 }
 
 export function recordAction(

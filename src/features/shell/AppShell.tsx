@@ -13,6 +13,7 @@ import { SyncIndicator } from "../sync/SyncIndicator";
 import { shouldSyncOnLaunch } from "../sync/launchSync";
 import { useSync } from "../sync/useSync";
 import { TodayPage } from "../today/TodayPage";
+import { TopicsPage } from "../topics/TopicsPage";
 import { SCREENS, initialNavState, navReducer, sectionOf } from "./navMachine";
 import "./AppShell.css";
 
@@ -25,6 +26,12 @@ export function AppShell() {
   );
   const sync = useSync();
   const dataVersion = sync.state.finishedRuns;
+
+  // Opening Problems from a Topics row starts its filter at that topic.
+  const openedTopic = nav.screen === "problems" ? nav.topic : undefined;
+  useEffect(() => {
+    if (openedTopic) filterDispatch({ type: "showTopic", topic: openedTopic });
+  }, [openedTopic]);
 
   // A problem sent by Competitive Companion (or a refusal) brings Practice forward.
   const incoming = usePracticeEvents();
@@ -95,6 +102,12 @@ export function AppShell() {
             problemId={nav.problemId}
             dataVersion={dataVersion}
             onBack={() => dispatch({ type: "back" })}
+          />
+        )}
+        {nav.screen === "topics" && (
+          <TopicsPage
+            dataVersion={dataVersion}
+            onOpenTopic={(topic) => dispatch({ type: "openTopic", topic })}
           />
         )}
         {nav.screen === "settings" && (

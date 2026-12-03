@@ -19,6 +19,7 @@ describe("navReducer", () => {
       "today",
       "practice",
       "problems",
+      "topics",
       "settings",
     ]);
     const practice = navReducer(initialNavState, {
@@ -47,5 +48,17 @@ describe("navReducer", () => {
       screen: "today",
     });
     expect(navReducer(initialNavState, { type: "back" })).toBe(initialNavState);
+  });
+
+  it("opens Problems with a starting topic and clears it on a later navigate", () => {
+    const opened = navReducer(initialNavState, {
+      type: "openTopic",
+      topic: "dp",
+    });
+    expect(opened).toEqual({ screen: "problems", topic: "dp" });
+    expect(sectionOf(opened)).toBe("problems");
+    expect(navReducer(opened, { type: "navigate", screen: "today" })).toEqual({
+      screen: "today",
+    });
   });
 });

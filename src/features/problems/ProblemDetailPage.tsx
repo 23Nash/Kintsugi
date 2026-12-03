@@ -228,6 +228,11 @@ export function ProblemDetailPage({
             {problem.reviewStep !== null &&
               ` · Review ${problem.reviewStep} of ${LADDER_STEPS}`}
           </p>
+          {problem.topics.length > 0 && (
+            <p className="problem-detail__meta">
+              Topics: {problem.topics.join(", ")}
+            </p>
+          )}
           {state.actionError && (
             <p role="alert" className="problem-detail__error">
               {state.actionError.message}

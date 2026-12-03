@@ -16,6 +16,7 @@ const settings: Settings = {
   effectiveTrackFailuresSince: "2026-12-01T00:00:00.000Z",
   solutionsRoot: null,
   listenerPort: 1327,
+  levelOverride: null,
 };
 
 function ready(): TrackingState {
@@ -86,6 +87,7 @@ describe("trackingReducer", () => {
       effectiveTrackFailuresSince: "2026-06-15T00:00:00.000Z",
       solutionsRoot: null,
       listenerPort: 1327,
+      levelOverride: null,
     };
     const state = trackingReducer(ready(), { type: "saved", settings: next });
     expect(state).toMatchObject({ draft: "2026-06-15", saving: null });

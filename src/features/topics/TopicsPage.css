@@ -1,0 +1,85 @@
+.topics-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 48rem;
+}
+
+.topics-page__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.topics-page__summary,
+.topics-page__footnote {
+  color: var(--text-muted);
+}
+
+.topics-page__error {
+  color: var(--danger);
+}
+
+.topics-page__list {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.topics-page__row {
+  display: grid;
+  grid-template-columns: 1fr 8rem 8rem 7rem 10rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.topics-page__row:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.topics-page__row--muted {
+  color: var(--text-muted);
+}
+
+.topics-page__level,
+.topics-page__n {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.topics-page__practice h3 {
+  font: var(--type-title);
+}
+
+.topics-page__none {
+  color: var(--text-muted);
+}
+
+.topics-page__problems {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.topics-page__problem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.topics-page__problem-name {
+  flex: 1;
+}
+
+.topics-page__problem-id {
+  color: var(--text-muted);
+  font: var(--type-mono-small);
+}

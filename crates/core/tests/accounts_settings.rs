@@ -1,6 +1,7 @@
 use tracker_core::accounts::{add_account, list_accounts, remove_account};
 use tracker_core::settings::{
-    effective_solutions_root, get_settings, set_daily_cap, set_listener_port, set_solutions_root,
+    effective_solutions_root, get_settings, set_daily_cap, set_level_override, set_listener_port,
+    set_solutions_root,
 };
 use tracker_core::{Error, open_in_memory};
 
@@ -141,5 +142,44 @@ async fn the_effective_solutions_root_is_the_chosen_one_else_the_default() {
     assert_eq!(
         effective_solutions_root(&pool, default).await.unwrap(),
         default
+    );
+}
+
+#[tokio::test]
+async fn level_override_starts_clear_and_can_be_set_and_cleared() {
+    let pool = open_in_memory().await.unwrap();
+    assert_eq!(get_settings(&pool).await.unwrap().level_override, None);
+    let set = set_level_override(&pool, Some(1450)).await.unwrap();
+    assert_eq!(set.level_override, Some(1450));
+    assert_eq!(
+        get_settings(&pool).await.unwrap().level_override,
+        Some(1450)
+    );
+    let cleared = set_level_override(&pool, None).await.unwrap();
+    assert_eq!(cleared.level_override, None);
+}
+
+#[tokio::test]
+async fn level_override_is_checked_to_0_through_4000() {
+    let pool = open_in_memory().await.unwrap();
+    for bad in [-1, 4001] {
+        assert!(matches!(
+            set_level_override(&pool, Some(bad)).await,
+            Err(Error::Validation { field: Some(ref f), .. }) if f == "levelOverride"
+        ));
+    }
+    assert_eq!(
+        set_level_override(&pool, Some(0))
+            .await
+            .unwrap()
+            .level_override,
+        Some(0)
+    );
+    assert_eq!(
+        set_level_override(&pool, Some(4000))
+            .await
+            .unwrap()
+            .level_override,
+        Some(4000)
     );
 }

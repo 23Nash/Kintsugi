@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
@@ -21,6 +22,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     todayQueue: vi.fn(),
     listProblems: vi.fn(),
     getProblem: vi.fn(),
+    getTopicReport: vi.fn(),
     listAccounts: vi.fn(),
     health: vi.fn(),
     listFolders: vi.fn(),
@@ -31,6 +33,10 @@ vi.mock("../../lib/api", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  vi.mocked(api.getTopicReport).mockRejectedValue({
+    kind: "unknown",
+    message: "no report in this test",
+  });
   vi.mocked(api.onSyncStatus).mockResolvedValue(() => {});
   vi.mocked(api.syncStatus).mockResolvedValue({
     seq: 1,
@@ -91,6 +97,44 @@ describe("AppShell", () => {
       "Settings",
     );
     expect(nav.textContent).toContain("Not synced yet");
+  });
+
+  it("orders the sidebar Today, Practice, Problems, Topics, Settings", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue({
+      level: 1200,
+      levelSource: "inferred",
+      inferredLevel: 1200,
+      topics: [],
+      bands: [],
+      comfortCeiling: null,
+      practiceNext: [],
+      leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+      unmappedTags: 0,
+      catalogueFetchedAt: null,
+    });
+    render(<AppShell />);
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    const labels = within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) =>
+        ["Today", "Practice", "Problems", "Topics", "Settings"].includes(
+          text ?? "",
+        ),
+      );
+    expect(labels).toEqual([
+      "Today",
+      "Practice",
+      "Problems",
+      "Topics",
+      "Settings",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Topics" }));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Topics",
+    );
   });
 
   it("lists Practice after Today in the sidebar", async () => {
@@ -172,6 +216,7 @@ describe("AppShell", () => {
         lastSubmittedAt: null,
         dueAt: null,
         reviewStep: null,
+        topics: [],
       },
     ]);
     render(<AppShell />);
@@ -208,6 +253,7 @@ describe("AppShell", () => {
       lastSubmittedAt: null,
       dueAt: null,
       reviewStep: null,
+      topics: [],
     };
     vi.mocked(api.listProblems).mockResolvedValue([summary]);
     vi.mocked(api.getProblem).mockResolvedValue({
@@ -269,5 +315,60 @@ describe("AppShell", () => {
     await waitFor(() => expect(api.listAccounts).toHaveBeenCalled());
     await screen.findByRole("heading", { level: 1 });
     expect(api.startSync).not.toHaveBeenCalled();
+  });
+
+  it("opens Problems filtered by the topic of the clicked Topics row", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue({
+      level: 1200,
+      levelSource: "inferred",
+      inferredLevel: 1200,
+      topics: [
+        {
+          topic: "dp",
+          level: 1300,
+          se: 100,
+          n: 5,
+          nEff: 4,
+          gap: 100,
+          weak: false,
+          enoughData: true,
+        },
+      ],
+      bands: [],
+      comfortCeiling: null,
+      practiceNext: [],
+      leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+      unmappedTags: 0,
+      catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
+    });
+    vi.mocked(api.listProblems).mockResolvedValue([
+      {
+        id: 1,
+        judge: "codeforces",
+        externalId: "1/A",
+        name: "In topic",
+        rating: 1000,
+        status: "broken",
+        topics: ["dp"],
+      },
+      {
+        id: 2,
+        judge: "codeforces",
+        externalId: "2/B",
+        name: "Other topic",
+        rating: 1000,
+        status: "broken",
+        topics: ["graphs"],
+      },
+    ] as unknown as Awaited<ReturnType<typeof api.listProblems>>);
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Topics" }));
+    const row = await screen.findByRole("listitem", { name: /^dp/ });
+    fireEvent.click(row);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Problems",
+    );
+    expect(await screen.findByText("In topic")).toBeTruthy();
+    expect(screen.queryByText("Other topic")).toBeNull();
   });
 });
