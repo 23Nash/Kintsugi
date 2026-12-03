@@ -11,6 +11,7 @@ import { initialProblemsState, problemsReducer } from "./problemsMachine";
 import {
   STATUS_OPTIONS,
   describeFilter,
+  topicOptions,
   visibleProblems,
   type ProblemsFilter,
   type ProblemsFilterEvent,
@@ -52,6 +53,11 @@ function columns(
       numeric: true,
       width: "5rem",
       cell: (p) => p.rating ?? "—",
+    },
+    {
+      key: "topics",
+      header: "Topics",
+      cell: (p) => (p.topics.length > 0 ? p.topics.join(", ") : "—"),
     },
     {
       key: "status",
@@ -164,6 +170,21 @@ export function ProblemsPage({
               {STATUS_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label="Topic"
+              size="sm"
+              value={filter.topic}
+              onChange={(e) =>
+                onFilterChange({ type: "setTopic", topic: e.target.value })
+              }
+            >
+              <option value="">All topics</option>
+              {topicOptions(state.problems).map((t) => (
+                <option key={t} value={t}>
+                  {t}
                 </option>
               ))}
             </Select>

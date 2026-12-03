@@ -70,9 +70,31 @@ pub fn canonical_topic(raw: &str) -> Option<&'static str> {
     }
 }
 
+/// Sorted, distinct topics for a catalogue `tags` JSON array.
+pub fn topics_of_json(tags_json: &str) -> Vec<String> {
+    let raw: Vec<String> = serde_json::from_str(tags_json).unwrap_or_default();
+    let mut topics: Vec<String> = raw
+        .iter()
+        .filter_map(|tag| canonical_topic(tag))
+        .map(str::to_owned)
+        .collect();
+    topics.sort();
+    topics.dedup();
+    topics
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn topics_of_json_sorts_dedups_and_drops() {
+        assert_eq!(
+            topics_of_json(r#"["shortest paths","dp","dfs and similar","*special","nope"]"#),
+            ["dp", "graphs"]
+        );
+        assert!(topics_of_json("not json").is_empty());
+    }
 
     #[test]
     fn related_tags_share_a_topic() {

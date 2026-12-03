@@ -38,6 +38,7 @@ const problem: api.ProblemSummary = {
   lastSubmittedAt: null,
   dueAt: "2020-01-01T00:00:00.000Z",
   reviewStep: 1,
+  topics: [],
 };
 
 function queue(partial: Partial<api.TodayQueue>): api.TodayQueue {

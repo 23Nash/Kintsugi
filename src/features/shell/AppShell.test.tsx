@@ -208,6 +208,7 @@ describe("AppShell", () => {
         lastSubmittedAt: null,
         dueAt: null,
         reviewStep: null,
+        topics: [],
       },
     ]);
     render(<AppShell />);
@@ -244,6 +245,7 @@ describe("AppShell", () => {
       lastSubmittedAt: null,
       dueAt: null,
       reviewStep: null,
+      topics: [],
     };
     vi.mocked(api.listProblems).mockResolvedValue([summary]);
     vi.mocked(api.getProblem).mockResolvedValue({
