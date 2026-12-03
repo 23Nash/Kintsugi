@@ -55,7 +55,7 @@ async fn seed_on(
         .bind(judge)
         .bind(id)
         .bind(rating)
-        .bind(serde_json::to_string(tags).unwrap())
+        .bind(format!("{tags:?}"))
         .execute(pool)
         .await?;
     }
@@ -139,7 +139,7 @@ async fn under_three_problems_is_not_enough_data_and_sorts_last() -> Result<()> 
     let dp = row(&report, "dp");
     assert!(!dp.enough_data);
     assert!(!dp.weak);
-    assert_eq!(report.topics.last().unwrap().topic, "dp");
+    assert_eq!(report.topics.last().map(|r| r.topic.as_str()), Some("dp"));
     Ok(())
 }
 

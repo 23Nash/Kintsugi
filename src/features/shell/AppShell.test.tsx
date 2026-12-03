@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
@@ -21,6 +22,7 @@ vi.mock("../../lib/api", async (importOriginal) => {
     todayQueue: vi.fn(),
     listProblems: vi.fn(),
     getProblem: vi.fn(),
+    getTopicReport: vi.fn(),
     listAccounts: vi.fn(),
     health: vi.fn(),
     listFolders: vi.fn(),
@@ -91,6 +93,40 @@ describe("AppShell", () => {
       "Settings",
     );
     expect(nav.textContent).toContain("Not synced yet");
+  });
+
+  it("orders the sidebar Today, Practice, Problems, Topics, Settings", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue({
+      level: 1200,
+      levelSource: "inferred",
+      topics: [],
+      leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+      unmappedTags: 0,
+      catalogueFetchedAt: null,
+    });
+    render(<AppShell />);
+    await screen.findByRole("heading", { level: 1 });
+    const nav = screen.getByRole("navigation", { name: "Sections" });
+    const labels = within(nav)
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) =>
+        ["Today", "Practice", "Problems", "Topics", "Settings"].includes(
+          text ?? "",
+        ),
+      );
+    expect(labels).toEqual([
+      "Today",
+      "Practice",
+      "Problems",
+      "Topics",
+      "Settings",
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Topics" }));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Topics",
+    );
   });
 
   it("lists Practice after Today in the sidebar", async () => {

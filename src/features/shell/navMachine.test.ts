@@ -19,6 +19,7 @@ describe("navReducer", () => {
       "today",
       "practice",
       "problems",
+      "topics",
       "settings",
     ]);
     const practice = navReducer(initialNavState, {

@@ -1,0 +1,135 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../lib/api";
+import { TopicsPage } from "./TopicsPage";
+
+vi.mock("../../lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/api")>();
+  return { ...actual, getTopicReport: vi.fn() };
+});
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+function topic(partial: Partial<api.TopicRow>): api.TopicRow {
+  return {
+    topic: "dp",
+    level: 1400,
+    se: 120,
+    n: 4,
+    nEff: 3.5,
+    gap: 100,
+    weak: false,
+    enoughData: true,
+    ...partial,
+  };
+}
+
+function report(partial: Partial<api.TopicReport>): api.TopicReport {
+  return {
+    level: 1500,
+    levelSource: "inferred",
+    topics: [],
+    leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+    unmappedTags: 0,
+    catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
+    ...partial,
+  };
+}
+
+describe("TopicsPage", () => {
+  it("lists topics with level, uncertainty, count and markers", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({
+        topics: [
+          topic({ topic: "dp", weak: true }),
+          topic({ topic: "math", level: 1600, gap: -100 }),
+          topic({ topic: "flows", n: 1, enoughData: false }),
+        ],
+        leftOut: { unrated: 2, notInCatalogue: 1, otherJudge: 3 },
+        unmappedTags: 4,
+      }),
+    );
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect(
+      await screen.findByLabelText(
+        "dp: level 1400, plus or minus 120, 4 problems, weak topic",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Your level: 1500", { exact: false })).toBeTruthy();
+    expect(screen.getByText("Weak")).toBeTruthy();
+    expect(screen.getByText("Not enough data")).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        "flows: level 1400, plus or minus 120, 1 problem, not enough data",
+      ),
+    ).toBeTruthy();
+    const footnote = screen.getByText(/Left out:/);
+    expect(footnote.textContent).toBe(
+      "Left out: 2 unrated, 1 not in the catalogue, 3 from other judges. 4 unmapped tags.",
+    );
+  });
+
+  it("makes each topic row reachable with Tab", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({ topics: [topic({ topic: "dp" }), topic({ topic: "math" })] }),
+    );
+    render(<TopicsPage dataVersion={0} />);
+
+    const rows = [
+      await screen.findByLabelText(/^dp:/),
+      screen.getByLabelText(/^math:/),
+    ];
+    for (const row of rows) expect(row.tabIndex).toBe(0);
+    rows[0].focus();
+    expect(document.activeElement).toBe(rows[0]);
+  });
+
+  it("says to sync first when the catalogue was never fetched", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({ catalogueFetchedAt: null }),
+    );
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect(await screen.findByText("Sync first")).toBeTruthy();
+  });
+
+  it("shows an empty state when there are no rated attempts", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(report({ topics: [] }));
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect(await screen.findByText("No rated attempts yet")).toBeTruthy();
+  });
+
+  it("shows the error", async () => {
+    vi.mocked(api.getTopicReport).mockRejectedValue({
+      kind: "database",
+      message: "disk gone",
+    });
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "disk gone",
+    );
+  });
+
+  it("refetches when a sync finishes", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({ topics: [topic({})] }),
+    );
+    const { rerender } = render(<TopicsPage dataVersion={0} />);
+    await screen.findByLabelText(/^dp:/);
+    expect(api.getTopicReport).toHaveBeenCalledTimes(1);
+
+    rerender(<TopicsPage dataVersion={1} />);
+
+    await waitFor(() => expect(api.getTopicReport).toHaveBeenCalledTimes(2));
+  });
+});
