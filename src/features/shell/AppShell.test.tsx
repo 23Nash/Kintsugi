@@ -33,6 +33,10 @@ vi.mock("../../lib/api", async (importOriginal) => {
 });
 
 beforeEach(() => {
+  vi.mocked(api.getTopicReport).mockRejectedValue({
+    kind: "unknown",
+    message: "no report in this test",
+  });
   vi.mocked(api.onSyncStatus).mockResolvedValue(() => {});
   vi.mocked(api.syncStatus).mockResolvedValue({
     seq: 1,
@@ -99,6 +103,7 @@ describe("AppShell", () => {
     vi.mocked(api.getTopicReport).mockResolvedValue({
       level: 1200,
       levelSource: "inferred",
+      inferredLevel: 1200,
       topics: [],
       bands: [],
       comfortCeiling: null,

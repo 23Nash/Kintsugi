@@ -10,6 +10,7 @@ const settings: Settings = {
   effectiveTrackFailuresSince: null,
   solutionsRoot: null,
   listenerPort: 1327,
+  levelOverride: null,
 };
 
 function ready(): CapState {

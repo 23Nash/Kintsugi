@@ -63,8 +63,11 @@ pub struct LeftOut {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TopicReport {
+    /// The level in force: the owner's override, else the worked-out one.
     pub level: f64,
     pub level_source: LevelSource,
+    /// The level worked out from first attempts, whether or not it is overridden.
+    pub inferred_level: f64,
     /// Weakest first; topics without enough data last.
     pub topics: Vec<TopicRow>,
     /// Results per 200-point band, lowest first; empty bands are omitted.
@@ -189,7 +192,11 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
         age_days: (now - f.at) as f64 / 86_400.0,
     };
     let all: Vec<Point> = firsts.iter().map(point).collect();
-    let level = solve(&all, OVERALL_CENTRE, OVERALL_SIGMA).level;
+    let inferred_level = solve(&all, OVERALL_CENTRE, OVERALL_SIGMA).level;
+    let (level, level_source) = match settings.level_override {
+        Some(chosen) => (chosen as f64, LevelSource::Override),
+        None => (inferred_level, LevelSource::Inferred),
+    };
 
     let mut grouped: BTreeMap<&str, Vec<Point>> = BTreeMap::new();
     for f in &firsts {
@@ -231,7 +238,8 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
 
     Ok(TopicReport {
         level,
-        level_source: LevelSource::Inferred,
+        level_source,
+        inferred_level,
         topics,
         bands: band_list,
         comfort_ceiling: ceiling,

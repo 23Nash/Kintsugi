@@ -67,6 +67,8 @@ describe("command wrappers", () => {
     await api.removeAccount(3);
     await api.getSettings();
     await api.setDailyCap(4);
+    await api.setLevelOverride(1450);
+    await api.setLevelOverride(null);
     await api.setTrackFailuresSince("2026-12-01");
     await api.setTrackFailuresSince(null);
     await api.syncStatus();
@@ -93,6 +95,8 @@ describe("command wrappers", () => {
       ["remove_account", { id: 3 }],
       ["get_settings", undefined],
       ["set_daily_cap", { cap: 4 }],
+      ["set_level_override", { level: 1450 }],
+      ["set_level_override", { level: null }],
       ["set_track_failures_since", { date: "2026-12-01" }],
       ["set_track_failures_since", { date: null }],
       ["sync_status", undefined],

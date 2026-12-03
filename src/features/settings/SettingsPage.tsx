@@ -2,10 +2,12 @@ import { useEffect, useReducer, useRef, type FormEvent } from "react";
 import {
   addAccount,
   getSettings,
+  getTopicReport,
   listAccounts,
   practiceStatus,
   removeAccount,
   setDailyCap,
+  setLevelOverride,
   setListenerPort,
   setSolutionsRoot,
   setTrackFailuresSince,
@@ -20,6 +22,7 @@ import { HealthCard } from "../health/HealthCard";
 import { jdkText, listenerText, zedText } from "../practice/practiceMachine";
 import { accountsReducer, initialAccountsState } from "./accountsMachine";
 import { capReducer, initialCapState } from "./capMachine";
+import { initialLevelState, isLevelDirty, levelReducer } from "./levelMachine";
 import {
   initialPracticeSettingsState,
   isPortDirty,
@@ -39,6 +42,14 @@ export type SettingsPageProps = {
   /** Changes when a sync finishes, to refresh each handle's last sync. */
   dataVersion: number;
 };
+
+/** The level worked out from first attempts; null when the report cannot be read. */
+function workedOutLevel(): Promise<number | null> {
+  return getTopicReport().then(
+    (report) => report.inferredLevel,
+    () => null,
+  );
+}
 
 export function SettingsPage({
   onAccountAdded,
@@ -189,6 +200,46 @@ export function SettingsPage({
       cancelled = true;
     };
   }, [savingCap]);
+
+  const [level, levelDispatch] = useReducer(levelReducer, initialLevelState);
+  useEffect(() => {
+    if (level.status !== "loading") return;
+    let cancelled = false;
+    Promise.all([getSettings(), workedOutLevel()]).then(
+      ([settings, inferred]) => {
+        if (!cancelled) levelDispatch({ type: "loaded", settings, inferred });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          levelDispatch({ type: "loadFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [level.status]);
+
+  const savingLevel = level.status === "ready" ? level.saving : null;
+  useEffect(() => {
+    if (savingLevel === null) return;
+    let cancelled = false;
+    setLevelOverride(savingLevel.level)
+      .then((settings) =>
+        workedOutLevel().then((inferred) => ({ settings, inferred })),
+      )
+      .then(
+        ({ settings, inferred }) => {
+          if (!cancelled) levelDispatch({ type: "saved", settings, inferred });
+        },
+        (error: unknown) => {
+          if (!cancelled)
+            levelDispatch({ type: "saveFailed", error: toApiError(error) });
+        },
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [savingLevel]);
 
   const [practice, practiceDispatch] = useReducer(
     practiceSettingsReducer,
@@ -427,6 +478,61 @@ export function SettingsPage({
             </Button>
           </form>
         )}
+      </Card>
+      <Card title="Level">
+        {level.status === "loading" && (
+          <Spinner label="Loading level�" showLabel />
+        )}
+        {level.status === "failed" && (
+          <p role="alert" className="settings-page__error">
+            Could not load your level: {level.error.message}
+          </p>
+        )}
+        {level.status === "ready" && (
+          <form
+            className="settings-page__form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              levelDispatch({ type: "saveRequested" });
+            }}
+          >
+            <Input
+              inputMode="numeric"
+              label="Your level"
+              value={level.draft}
+              placeholder={
+                level.inferred === null
+                  ? undefined
+                  : String(Math.round(level.inferred))
+              }
+              onChange={(e) =>
+                levelDispatch({ type: "draftChanged", draft: e.target.value })
+              }
+              error={
+                level.error?.field === "levelOverride"
+                  ? level.error.message
+                  : undefined
+              }
+              help="Topics compares each topic with this. Leave it empty to use the level worked out from your first attempts, shown in the field. A Codeforces rating from 0 to 4000 also works."
+              autoComplete="off"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={level.saving !== null || !isLevelDirty(level)}
+              aria-label="Save your level"
+            >
+              Save
+            </Button>
+          </form>
+        )}
+        {level.status === "ready" &&
+          level.error &&
+          level.error.field !== "levelOverride" && (
+            <p role="alert" className="settings-page__error">
+              {level.error.message}
+            </p>
+          )}
       </Card>
       <Card title="Practice">
         {practice.status === "loading" && (
