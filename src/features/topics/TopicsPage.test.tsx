@@ -54,7 +54,7 @@ describe("TopicsPage", () => {
     vi.mocked(api.getTopicReport).mockResolvedValueOnce(
       report({ level: 1500, levelSource: "inferred", topics: [topic({})] }),
     );
-    const first = render(<TopicsPage dataVersion={0} />);
+    const first = render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
     expect(
       (await screen.findByText(/^Your level:/)).textContent?.replace(
         /\s+/g,
@@ -71,7 +71,7 @@ describe("TopicsPage", () => {
         topics: [topic({})],
       }),
     );
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
     expect(
       (await screen.findByText(/^Your level:/)).textContent?.replace(
         /\s+/g,
@@ -93,7 +93,7 @@ describe("TopicsPage", () => {
       }),
     );
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect(
       await screen.findByLabelText(
@@ -125,7 +125,7 @@ describe("TopicsPage", () => {
       }),
     );
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     const dp = await screen.findByRole("meter", {
       name: "dp level 1300, your overall level 1500",
@@ -142,7 +142,7 @@ describe("TopicsPage", () => {
     vi.mocked(api.getTopicReport).mockResolvedValue(
       report({ topics: [topic({ topic: "dp" }), topic({ topic: "math" })] }),
     );
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     const rows = [
       await screen.findByLabelText(/^dp:/),
@@ -158,7 +158,7 @@ describe("TopicsPage", () => {
       report({ catalogueFetchedAt: null }),
     );
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect(await screen.findByText("Sync first")).toBeTruthy();
   });
@@ -166,7 +166,7 @@ describe("TopicsPage", () => {
   it("shows an empty state when there are no rated attempts", async () => {
     vi.mocked(api.getTopicReport).mockResolvedValue(report({ topics: [] }));
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect(await screen.findByText("No rated attempts yet")).toBeTruthy();
   });
@@ -177,7 +177,7 @@ describe("TopicsPage", () => {
       message: "disk gone",
     });
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect((await screen.findByRole("alert")).textContent).toContain(
       "disk gone",
@@ -188,11 +188,13 @@ describe("TopicsPage", () => {
     vi.mocked(api.getTopicReport).mockResolvedValue(
       report({ topics: [topic({})] }),
     );
-    const { rerender } = render(<TopicsPage dataVersion={0} />);
+    const { rerender } = render(
+      <TopicsPage dataVersion={0} onOpenTopic={() => {}} />,
+    );
     await screen.findByLabelText(/^dp:/);
     expect(api.getTopicReport).toHaveBeenCalledTimes(1);
 
-    rerender(<TopicsPage dataVersion={1} />);
+    rerender(<TopicsPage dataVersion={1} onOpenTopic={() => {}} />);
 
     await waitFor(() => expect(api.getTopicReport).toHaveBeenCalledTimes(2));
   });
@@ -223,7 +225,7 @@ describe("TopicsPage", () => {
       }),
     );
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect(await screen.findByText("Comfort ceiling: 800–999")).toBeTruthy();
     const table = screen.getByRole("table", {
@@ -254,7 +256,7 @@ describe("TopicsPage", () => {
       }),
     );
 
-    render(<TopicsPage dataVersion={0} />);
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
     expect(await screen.findByText(/No ceiling yet/)).toBeTruthy();
     expect(screen.queryByText(/Comfort ceiling:/)).toBeNull();
@@ -292,7 +294,7 @@ describe("TopicsPage", () => {
         }),
       );
       vi.mocked(api.openProblemPage).mockResolvedValue(undefined);
-      render(<TopicsPage dataVersion={0} />);
+      render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
       const start = await screen.findByRole("button", {
         name: "Start Watermelon",
@@ -318,7 +320,7 @@ describe("TopicsPage", () => {
           practiceNext: [{ topic: "dp", problems: [] }],
         }),
       );
-      render(<TopicsPage dataVersion={0} />);
+      render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
       expect(
         await screen.findByText(/No unsolved problems in the catalogue/),
@@ -336,7 +338,7 @@ describe("TopicsPage", () => {
         kind: "internal",
         message: "no browser",
       });
-      render(<TopicsPage dataVersion={0} />);
+      render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
 
       fireEvent.click(
         await screen.findByRole("button", { name: "Start Watermelon" }),
@@ -344,5 +346,21 @@ describe("TopicsPage", () => {
 
       expect(await screen.findByText(/no browser/)).toBeTruthy();
     });
+  });
+
+  it("opens the topic on click and on Enter", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValueOnce(
+      report({ topics: [topic({ topic: "dp" }), topic({ topic: "graphs" })] }),
+    );
+    const onOpenTopic = vi.fn();
+    render(<TopicsPage dataVersion={0} onOpenTopic={onOpenTopic} />);
+    const rows = await screen.findAllByRole("listitem");
+    const dp = rows.find((r) => r.textContent?.startsWith("dp"));
+    const graphs = rows.find((r) => r.textContent?.startsWith("graphs"));
+    fireEvent.click(dp!);
+    expect(onOpenTopic).toHaveBeenLastCalledWith("dp");
+    fireEvent.keyDown(graphs!, { key: "Enter" });
+    expect(onOpenTopic).toHaveBeenLastCalledWith("graphs");
+    expect(onOpenTopic).toHaveBeenCalledTimes(2);
   });
 });

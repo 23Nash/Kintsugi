@@ -98,7 +98,18 @@ export function AppShell() {
             onBack={() => dispatch({ type: "back" })}
           />
         )}
-        {nav.screen === "topics" && <TopicsPage dataVersion={dataVersion} />}
+        {nav.screen === "topics" && (
+          <TopicsPage
+            dataVersion={dataVersion}
+            onOpenTopic={(topic) => {
+              // Show the topic's problems, not a stale status or search.
+              filterDispatch({ type: "setStatus", status: "all" });
+              filterDispatch({ type: "setSearch", search: "" });
+              filterDispatch({ type: "setTopic", topic });
+              dispatch({ type: "openTopic", topic });
+            }}
+          />
+        )}
         {nav.screen === "settings" && (
           <SettingsPage onAccountAdded={sync.start} dataVersion={dataVersion} />
         )}

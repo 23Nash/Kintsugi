@@ -11,12 +11,14 @@ export const SCREENS: { screen: Screen; label: string }[] = [
   { screen: "settings", label: "Settings" },
 ];
 
+/** `topic` is set when Problems was opened from a Topics row. */
 export type NavState =
-  { screen: Screen } | { screen: "problem"; problemId: number };
+  { screen: Screen; topic?: string } | { screen: "problem"; problemId: number };
 
 export type NavEvent =
   | { type: "navigate"; screen: Screen }
   | { type: "openProblem"; problemId: number }
+  | { type: "openTopic"; topic: string }
   | { type: "back" };
 
 export const initialNavState: NavState = { screen: "today" };
@@ -32,6 +34,8 @@ export function navReducer(state: NavState, event: NavEvent): NavState {
       return event.screen === state.screen ? state : { screen: event.screen };
     case "openProblem":
       return { screen: "problem", problemId: event.problemId };
+    case "openTopic":
+      return { screen: "problems", topic: event.topic };
     case "back":
       return state.screen === "problem" ? { screen: "problems" } : state;
   }

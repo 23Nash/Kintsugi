@@ -316,4 +316,59 @@ describe("AppShell", () => {
     await screen.findByRole("heading", { level: 1 });
     expect(api.startSync).not.toHaveBeenCalled();
   });
+
+  it("opens Problems filtered by the topic of the clicked Topics row", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue({
+      level: 1200,
+      levelSource: "inferred",
+      inferredLevel: 1200,
+      topics: [
+        {
+          topic: "dp",
+          level: 1300,
+          se: 100,
+          n: 5,
+          nEff: 4,
+          gap: 100,
+          weak: false,
+          enoughData: true,
+        },
+      ],
+      bands: [],
+      comfortCeiling: null,
+      practiceNext: [],
+      leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
+      unmappedTags: 0,
+      catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
+    });
+    vi.mocked(api.listProblems).mockResolvedValue([
+      {
+        id: 1,
+        judge: "codeforces",
+        externalId: "1/A",
+        name: "In topic",
+        rating: 1000,
+        status: "broken",
+        topics: ["dp"],
+      },
+      {
+        id: 2,
+        judge: "codeforces",
+        externalId: "2/B",
+        name: "Other topic",
+        rating: 1000,
+        status: "broken",
+        topics: ["graphs"],
+      },
+    ] as unknown as Awaited<ReturnType<typeof api.listProblems>>);
+    render(<AppShell />);
+    fireEvent.click(screen.getByRole("button", { name: "Topics" }));
+    const row = await screen.findByRole("listitem", { name: /^dp/ });
+    fireEvent.click(row);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Problems",
+    );
+    expect(await screen.findByText("In topic")).toBeTruthy();
+    expect(screen.queryByText("Other topic")).toBeNull();
+  });
 });
