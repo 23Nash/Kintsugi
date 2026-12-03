@@ -66,7 +66,11 @@ async fn weak_dp(pool: &Pool) -> Result<i64> {
         catalogue(pool, &format!("dp/{i}"), 1500, 1, &["dp"]).await?;
     }
     let report = topic_report(pool, NOW).await?;
-    let dp = report.topics.iter().find(|t| t.topic == "dp").unwrap();
+    let dp = report
+        .topics
+        .iter()
+        .find(|t| t.topic == "dp")
+        .ok_or(tracker_core::Error::NotFound)?;
     assert!(dp.weak, "dp should be weak, level {}", dp.level);
     Ok((dp.level / 100.0).round() as i64 * 100)
 }

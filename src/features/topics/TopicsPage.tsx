@@ -1,11 +1,13 @@
 import { useEffect, useReducer } from "react";
 import {
   getTopicReport,
+  openProblemPage,
   toApiError,
   type RatingBand,
   type TopicReport,
 } from "../../lib/api";
 import { Badge } from "../../ui/Badge/Badge";
+import { Button } from "../../ui/Button/Button";
 import { Card } from "../../ui/Card/Card";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
 import { Meter } from "../../ui/Meter/Meter";
@@ -95,6 +97,24 @@ export function TopicsPage({ dataVersion }: TopicsPageProps) {
     };
   }, [state.status]);
 
+  const starting = state.status === "loaded" ? state.starting : null;
+  useEffect(() => {
+    if (!starting) return;
+    let cancelled = false;
+    openProblemPage(starting.judge, starting.externalId).then(
+      () => {
+        if (!cancelled) dispatch({ type: "started" });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "startFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [starting]);
+
   return (
     <div className="topics-page">
       <header className="topics-page__header">
@@ -183,6 +203,58 @@ export function TopicsPage({ dataVersion }: TopicsPageProps) {
               rowKey={(b) => String(b.low)}
             />
           </Card>
+          {state.report.practiceNext.length > 0 && (
+            <Card title="Practice next">
+              {state.startError && (
+                <p role="alert" className="topics-page__error">
+                  Could not open the problem: {state.startError.message}
+                </p>
+              )}
+              {state.report.practiceNext.map((entry) => (
+                <section key={entry.topic} className="topics-page__practice">
+                  <h3>{entry.topic}</h3>
+                  {entry.problems.length === 0 ? (
+                    <p className="topics-page__none">
+                      No unsolved problems in the catalogue match this topic
+                      just above your level.
+                    </p>
+                  ) : (
+                    <ul className="topics-page__problems">
+                      {entry.problems.map((s) => (
+                        <li
+                          key={`${s.judge}:${s.externalId}`}
+                          className="topics-page__problem"
+                        >
+                          <span className="topics-page__problem-name">
+                            {s.name}
+                          </span>
+                          <span className="topics-page__problem-id">
+                            {s.externalId}
+                          </span>
+                          <span className="topics-page__n">{s.rating}</span>
+                          {s.started && <Badge tone="neutral">Started</Badge>}
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={state.starting !== null}
+                            aria-label={`Start ${s.name}`}
+                            onClick={() =>
+                              dispatch({
+                                type: "startRequested",
+                                suggestion: s,
+                              })
+                            }
+                          >
+                            Start
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </Card>
+          )}
           <p className="topics-page__footnote">{footnote(state.report)}</p>
         </>
       )}

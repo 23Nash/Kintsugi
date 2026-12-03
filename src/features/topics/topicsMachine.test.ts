@@ -24,6 +24,7 @@ const report: TopicReport = {
   topics: [row],
   bands: [],
   comfortCeiling: null,
+  practiceNext: [],
   leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
   unmappedTags: 0,
   catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
@@ -37,7 +38,7 @@ describe("topicsReducer", () => {
   it("shows the topics once loaded", () => {
     expect(
       topicsReducer(initialTopicsState, { type: "loaded", report }),
-    ).toEqual({ status: "loaded", report });
+    ).toEqual({ status: "loaded", report, starting: null, startError: null });
   });
 
   it("asks for a sync when the catalogue was never fetched", () => {
@@ -70,6 +71,54 @@ describe("topicsReducer", () => {
       status: "loading",
     });
     expect(topicsReducer(loaded, { type: "loaded", report })).toBe(loaded);
+  });
+});
+
+describe("starting a practice problem", () => {
+  const suggestion = {
+    judge: "codeforces",
+    externalId: "4/A",
+    name: "Watermelon",
+    rating: 1300,
+    solvedCount: 1,
+    url: "u",
+    started: false,
+  };
+  const loaded = topicsReducer(initialTopicsState, { type: "loaded", report });
+
+  it("tracks the start and clears it when done", () => {
+    const starting = topicsReducer(loaded, {
+      type: "startRequested",
+      suggestion,
+    });
+    expect(starting).toMatchObject({ status: "loaded", starting: suggestion });
+    expect(topicsReducer(starting, { type: "started" })).toMatchObject({
+      starting: null,
+    });
+  });
+
+  it("ignores a second start while one is open", () => {
+    const starting = topicsReducer(loaded, {
+      type: "startRequested",
+      suggestion,
+    });
+    expect(
+      topicsReducer(starting, {
+        type: "startRequested",
+        suggestion: { ...suggestion, externalId: "5/B" },
+      }),
+    ).toBe(starting);
+  });
+
+  it("keeps the error when the start fails", () => {
+    const error = { kind: "internal", message: "boom" } as const;
+    const starting = topicsReducer(loaded, {
+      type: "startRequested",
+      suggestion,
+    });
+    expect(
+      topicsReducer(starting, { type: "startFailed", error }),
+    ).toMatchObject({ starting: null, startError: error });
   });
 });
 

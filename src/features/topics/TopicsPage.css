@@ -50,3 +50,35 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
+
+.topics-page__practice h3 {
+  font: var(--type-title);
+}
+
+.topics-page__none {
+  color: var(--text-muted);
+}
+
+.topics-page__problems {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  list-style: none;
+}
+
+.topics-page__problem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-bottom: 1px solid var(--border);
+}
+
+.topics-page__problem-name {
+  flex: 1;
+}
+
+.topics-page__problem-id {
+  color: var(--text-muted);
+  font: var(--type-mono-small);
+}
