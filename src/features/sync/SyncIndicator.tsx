@@ -52,6 +52,13 @@ export function SyncIndicator({
           ))}
         </ul>
       )}
+      {!syncing && (status?.warnings.length ?? 0) > 0 && (
+        <ul className="sync-indicator__warnings">
+          {status?.warnings.map((message) => (
+            <li key={message}>{message}</li>
+          ))}
+        </ul>
+      )}
       <Button size="sm" disabled={syncing} onClick={onSync}>
         <Icon name="refresh" size={12} />
         Sync now

@@ -27,6 +27,7 @@ describe("api error kinds", () => {
       "network",
       "rateLimited",
       "upstream",
+      "toolMissing",
       "cancelled",
       "internal",
     ]);
@@ -74,6 +75,16 @@ describe("command wrappers", () => {
     await api.getProblem(5);
     await api.todayQueue();
     await api.recordAction(7, "snooze");
+    await api.recordAction(7, "editorial");
+    await api.practiceStatus();
+    await api.listFolders();
+    await api.setSolutionsRoot("C:\\Code");
+    await api.setSolutionsRoot(null);
+    await api.setListenerPort(1400);
+    await api.openInZed(9);
+    await api.openProblemPage("codeforces", "1950/C");
+    await api.getFolder(9);
+    await api.runTests(9);
 
     expect(mockedInvoke.mock.calls).toEqual([
       ["list_accounts", undefined],
@@ -92,7 +103,56 @@ describe("command wrappers", () => {
         "record_action",
         { problemId: 7, action: "snooze", utcOffsetSecs: offset },
       ],
+      [
+        "record_action",
+        { problemId: 7, action: "editorial", utcOffsetSecs: offset },
+      ],
+      ["practice_status", undefined],
+      ["list_folders", undefined],
+      ["set_solutions_root", { path: "C:\\Code" }],
+      ["set_solutions_root", { path: null }],
+      ["set_listener_port", { port: 1400 }],
+      ["open_in_zed", { folderId: 9 }],
+      ["open_problem_page", { judge: "codeforces", externalId: "1950/C" }],
+      ["get_folder", { id: 9 }],
+      ["run_tests", { folderId: 9 }],
     ]);
+  });
+
+  it("passes run reports to the run handler", async () => {
+    mockedListen.mockResolvedValue(vi.fn());
+    const reports: api.FolderReport[] = [];
+
+    await api.onPracticeRun((r) => reports.push(r));
+    const [name, handler] = mockedListen.mock.calls[0];
+    const payload: api.FolderReport = {
+      folderId: 4,
+      report: { kind: "compileError", output: "boom" },
+    };
+    handler({ event: name, id: 1, payload });
+
+    expect(name).toBe("practice://run");
+    expect(reports).toEqual([payload]);
+  });
+
+  it("passes practice events to their handlers", async () => {
+    const unlisten = vi.fn();
+    mockedListen.mockResolvedValue(unlisten);
+    const folders: api.Folder[] = [];
+    const messages: string[] = [];
+
+    await api.onPracticeReceived((f) => folders.push(f));
+    await api.onPracticeRejected((m) => messages.push(m));
+    const [received, onReceived] = mockedListen.mock.calls[0];
+    const [rejected, onRejected] = mockedListen.mock.calls[1];
+    const folder = { id: 1, name: "G. Castle Defense" } as api.Folder;
+    onReceived({ event: received, id: 1, payload: folder });
+    onRejected({ event: rejected, id: 2, payload: "Not supported: x" });
+
+    expect(received).toBe("practice://received");
+    expect(rejected).toBe("practice://rejected");
+    expect(folders).toEqual([folder]);
+    expect(messages).toEqual(["Not supported: x"]);
   });
 
   it("rejects with an ApiError", async () => {
@@ -123,6 +183,7 @@ describe("command wrappers", () => {
       inserted: 4,
       lastFinishedAt: null,
       errors: [],
+      warnings: [],
     };
     callback({ event: "sync://status", id: 1, payload: status });
 

@@ -1,5 +1,7 @@
 use tracker_core::accounts::{add_account, list_accounts, remove_account};
-use tracker_core::settings::{get_settings, set_daily_cap};
+use tracker_core::settings::{
+    effective_solutions_root, get_settings, set_daily_cap, set_listener_port, set_solutions_root,
+};
 use tracker_core::{Error, open_in_memory};
 
 #[tokio::test]
@@ -72,6 +74,43 @@ async fn settings_start_at_the_provisional_defaults() {
 }
 
 #[tokio::test]
+async fn practice_settings_default_to_port_1327_and_the_documents_root() {
+    let pool = open_in_memory().await.unwrap();
+    let s = get_settings(&pool).await.unwrap();
+    assert_eq!((s.listener_port, s.solutions_root), (1327, None));
+}
+
+#[tokio::test]
+async fn listener_port_is_checked_to_1024_through_65535() {
+    let pool = open_in_memory().await.unwrap();
+    for bad in [0, 1023, 65536] {
+        assert!(matches!(
+            set_listener_port(&pool, bad).await,
+            Err(Error::Validation { .. })
+        ));
+    }
+    let low = set_listener_port(&pool, 1024).await.unwrap();
+    assert_eq!(low.listener_port, 1024);
+    let high = set_listener_port(&pool, 65535).await.unwrap();
+    assert_eq!(high.listener_port, 65535);
+}
+
+#[tokio::test]
+async fn solutions_root_needs_a_full_path_and_none_restores_the_default() {
+    let pool = open_in_memory().await.unwrap();
+    assert!(matches!(
+        set_solutions_root(&pool, Some("code/solutions")).await,
+        Err(Error::Validation { .. })
+    ));
+    let full = std::env::temp_dir();
+    let full = full.to_str().unwrap();
+    let s = set_solutions_root(&pool, Some(full)).await.unwrap();
+    assert_eq!(s.solutions_root.as_deref(), Some(full));
+    let cleared = set_solutions_root(&pool, None).await.unwrap();
+    assert_eq!(cleared.solutions_root, None);
+}
+
+#[tokio::test]
 async fn daily_cap_is_checked_and_stored() {
     let pool = open_in_memory().await.unwrap();
     assert!(matches!(
@@ -80,4 +119,27 @@ async fn daily_cap_is_checked_and_stored() {
     ));
     assert_eq!(set_daily_cap(&pool, 5).await.unwrap().daily_cap, 5);
     assert_eq!(get_settings(&pool).await.unwrap().daily_cap, 5);
+}
+
+#[tokio::test]
+async fn the_effective_solutions_root_is_the_chosen_one_else_the_default() {
+    let pool = open_in_memory().await.unwrap();
+    let default = std::path::Path::new("default-root");
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        default
+    );
+
+    let chosen = std::env::temp_dir().join("chosen-root");
+    set_solutions_root(&pool, chosen.to_str()).await.unwrap();
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        chosen
+    );
+
+    set_solutions_root(&pool, None).await.unwrap();
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        default
+    );
 }

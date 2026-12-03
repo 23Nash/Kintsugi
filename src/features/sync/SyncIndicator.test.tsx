@@ -18,6 +18,7 @@ function withStatus(partial: Partial<SyncStatus>): SyncState {
       inserted: 0,
       lastFinishedAt: null,
       errors: [],
+      warnings: [],
       ...partial,
     },
   };
@@ -66,6 +67,21 @@ describe("SyncIndicator", () => {
     expect(screen.getByRole("alert").textContent).toBe(
       "Sync failed: tourist: network error: offlineSync failed: no client",
     );
+  });
+
+  it("shows warnings without marking the sync as failed", () => {
+    render(
+      <SyncIndicator
+        state={withStatus({
+          warnings: ["Problem list not refreshed: offline"],
+        })}
+        onSync={() => {}}
+      />,
+    );
+    expect(
+      screen.getByText("Problem list not refreshed: offline"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("calls onSync when clicked", () => {

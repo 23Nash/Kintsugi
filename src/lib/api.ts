@@ -19,6 +19,7 @@ export const API_ERROR_KINDS = [
   "network",
   "rateLimited",
   "upstream",
+  "toolMissing",
   "cancelled",
   "internal",
 ] as const;
@@ -87,6 +88,10 @@ export type Settings = {
   trackFailuresSince: string | null;
   /** The date in force; null while there is no handle, meaning no cutoff. */
   effectiveTrackFailuresSince: string | null;
+  /** The chosen Solution folder root, or null for `<Documents>\Kintsugi Solutions`. */
+  solutionsRoot: string | null;
+  /** Port of the Competitive Companion listener on 127.0.0.1, 1024 to 65535. */
+  listenerPort: number;
 };
 
 export type SyncStatus = {
@@ -97,6 +102,8 @@ export type SyncStatus = {
   inserted: number;
   lastFinishedAt: string | null;
   errors: string[];
+  /** Problems that did not fail a sync, such as a failed catalogue refresh. */
+  warnings: string[];
 };
 
 export type StartSync = { alreadyRunning: boolean };
@@ -140,10 +147,34 @@ export type SubmissionRow = {
   memoryBytes: number | null;
 };
 
+/** One owner action. "I read the editorial" is `failed` with reason `editorial`. */
+export type ActionRow = {
+  kind: Exclude<OwnerAction, "editorial">;
+  reason: "editorial" | null;
+  createdAt: string;
+};
+
 export type ProblemDetail = {
   problem: ProblemSummary;
   /** Newest first. */
   submissions: SubmissionRow[];
+  /** The owner's own actions, newest first. */
+  actions: ActionRow[];
+  /** The Solution folder for this problem, when the owner started one. */
+  folder: Folder | null;
+};
+
+/** A catalogue problem the owner has not submitted. */
+export type Suggestion = {
+  judge: string;
+  externalId: string;
+  name: string;
+  rating: number;
+  solvedCount: number;
+  /** The problem's page on its judge. */
+  url: string;
+  /** A Solution folder exists for it. */
+  started: boolean;
 };
 
 export type TodayQueue = {
@@ -151,9 +182,14 @@ export type TodayQueue = {
   more: number;
   doneToday: number;
   dailyCap: number;
+  /** Not part of the queue or the daily cap. */
+  suggestions: Suggestion[];
+  /** When the problem list was last fetched; null if never. */
+  catalogueFetchedAt: string | null;
 };
 
-export type OwnerAction = "solved" | "failed" | "skip" | "unskip" | "snooze";
+export type OwnerAction =
+  "solved" | "failed" | "skip" | "unskip" | "snooze" | "editorial";
 
 /** The local UTC offset in seconds east of UTC, as the review commands expect. */
 export function utcOffsetSecs(date: Date = new Date()): number {
@@ -224,4 +260,153 @@ export function recordAction(
     action,
     utcOffsetSecs: utcOffsetSecs(),
   });
+}
+
+/** A Solution folder: the code and Sample tests for one problem. */
+export type Folder = {
+  id: number;
+  judge: string;
+  externalId: string;
+  name: string;
+  url: string;
+  path: string;
+  sourceFile: string;
+  timeLimitMs: number | null;
+  memoryLimitMb: number | null;
+  interactive: boolean;
+  inputKind: string;
+  outputKind: string;
+  /** Why local runs are off for this problem, or null when they are on. */
+  runsOffReason: string | null;
+  createdAt: string;
+};
+
+export type ListenerStatus =
+  | { state: "listening"; port: number }
+  | { state: "portInUse"; port: number }
+  | { state: "stopped" };
+
+export type PracticeStatus = {
+  listener: ListenerStatus;
+  /** The folder root in force: the chosen one, else the default. */
+  solutionsRoot: string;
+  zed: ZedStatus;
+  jdk: JdkStatus;
+};
+
+/** Whether a JDK 21 or newer was found (JAVA_HOME, then PATH), and its version. */
+export type JdkStatus = {
+  found: boolean;
+  version: string | null;
+  path: string | null;
+};
+
+export type TestStatus =
+  "pass" | "slow" | "fail" | "runtimeError" | "timeout" | "noExpected";
+
+/** One Sample test's result. `expected` is null when the `.out` file is missing. */
+export type TestResult = {
+  number: number;
+  status: TestStatus;
+  input: string;
+  expected: string | null;
+  actual: string;
+  stderr: string;
+  elapsedMs: number;
+};
+
+/** What a Local run of one folder produced. */
+export type RunReport =
+  | { kind: "compileError"; output: string }
+  | { kind: "results"; results: TestResult[] }
+  | { kind: "runsDisabled"; reason: string };
+
+/** A folder and its latest report; the report lives in memory for this launch. */
+export type FolderDetail = { folder: Folder; report: RunReport | null };
+
+/** Payload of `practice://run`. */
+export type FolderReport = { folderId: number; report: RunReport };
+
+/** Whether Zed was found on PATH or in its default install folder. */
+export type ZedStatus = {
+  found: boolean;
+  path: string | null;
+};
+
+/**
+ * Opens the folder and its source file in Zed and returns at once. Rejects
+ * with `toolMissing` when Zed is not installed.
+ */
+export function openInZed(folderId: number): Promise<void> {
+  return call<void>("open_in_zed", { folderId });
+}
+
+/**
+ * Opens the problem's page on its judge in the browser. Rust builds the URL;
+ * only the judge and the problem id are passed.
+ */
+export function openProblemPage(
+  judge: string,
+  externalId: string,
+): Promise<void> {
+  return call<void>("open_problem_page", { judge, externalId });
+}
+
+export function practiceStatus(): Promise<PracticeStatus> {
+  return call<PracticeStatus>("practice_status");
+}
+
+/** Every Solution folder, newest first. */
+export function listFolders(): Promise<Folder[]> {
+  return call<Folder[]>("list_folders");
+}
+
+/** One folder with its latest Local run report, or a null report if none ran yet. */
+export function getFolder(id: number): Promise<FolderDetail> {
+  return call<FolderDetail>("get_folder", { id });
+}
+
+/**
+ * Compiles the folder's source and runs every Sample test. Rejects with
+ * `toolMissing` when no JDK 21 or newer is found. Never changes a problem's state.
+ */
+export function runTests(folderId: number): Promise<RunReport> {
+  return call<RunReport>("run_tests", { folderId });
+}
+
+/** Sets where new Solution folders go (a full path), or restores the default with null. */
+export function setSolutionsRoot(path: string | null): Promise<Settings> {
+  return call<Settings>("set_solutions_root", { path });
+}
+
+/** Saves the port and restarts the listener on it. */
+export function setListenerPort(port: number): Promise<Settings> {
+  return call<Settings>("set_listener_port", { port });
+}
+
+/** Calls `handler` when a Solution folder was created or reused. */
+export function onPracticeReceived(
+  handler: (folder: Folder) => void,
+): Promise<() => void> {
+  return listen<Folder>("practice://received", (event) =>
+    handler(event.payload),
+  );
+}
+
+/** Calls `handler` when a folder has a new Local run report. */
+export function onPracticeRun(
+  handler: (report: FolderReport) => void,
+): Promise<() => void> {
+  return listen<FolderReport>("practice://run", (event) =>
+    handler(event.payload),
+  );
+}
+
+/** Calls `handler` with a message when a problem could not become a folder. */
+export function onPracticeRejected(
+  handler: (message: string) => void,
+): Promise<() => void> {
+  return listen<string>("practice://rejected", (event) =>
+    handler(event.payload),
+  );
 }

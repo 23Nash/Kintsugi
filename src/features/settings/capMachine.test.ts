@@ -8,6 +8,8 @@ const settings: Settings = {
   sessionGapSecs: 14400,
   trackFailuresSince: null,
   effectiveTrackFailuresSince: null,
+  solutionsRoot: null,
+  listenerPort: 1327,
 };
 
 function ready(): CapState {

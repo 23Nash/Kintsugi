@@ -6,11 +6,13 @@
 pub mod attempt;
 pub mod queue;
 pub mod schedule;
+pub mod suggestions;
 
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::practice::{Folder, folder_for_problem};
 use crate::settings::{get_settings, track_failures_cutoff};
 use crate::time::{end_of_local_day, iso_from_unix};
 use crate::tracker::Verdict;
@@ -18,6 +20,7 @@ use crate::{Error, Pool, Result};
 use attempt::{Outcome, Sub, attempts};
 use queue::{Candidate, build_queue};
 use schedule::{Event, Review, State, fold};
+use suggestions::{Suggestion, catalogue_fetched_at, suggestions};
 
 /// A problem's status as the UI shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -86,6 +89,20 @@ pub struct SubmissionRow {
 pub struct ProblemDetail {
     pub problem: ProblemSummary,
     pub submissions: Vec<SubmissionRow>,
+    /// The owner's own actions, newest first.
+    pub actions: Vec<ActionRow>,
+    /// The Solution folder for this problem, if the owner started one.
+    pub folder: Option<Folder>,
+}
+
+/// One owner action on a problem's detail. "I read the editorial" is a
+/// `failed` action with reason `editorial`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionRow {
+    pub kind: String,
+    pub reason: Option<String>,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -96,6 +113,10 @@ pub struct TodayQueue {
     pub more: usize,
     pub done_today: usize,
     pub daily_cap: i64,
+    /// Not part of the queue or the cap; shown after it.
+    pub suggestions: Vec<Suggestion>,
+    /// When the problem list was last fetched; `None` if never.
+    pub catalogue_fetched_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -107,13 +128,19 @@ pub enum OwnerAction {
     Unskip,
     /// Until the end of the owner's local day.
     Snooze,
+    /// "I read the editorial": stored as `failed` with reason `editorial`.
+    Editorial,
 }
 
 impl OwnerAction {
+    fn reason(self) -> Option<&'static str> {
+        (self == OwnerAction::Editorial).then_some("editorial")
+    }
+
     fn as_str(self) -> &'static str {
         match self {
             OwnerAction::Solved => "solved",
-            OwnerAction::Failed => "failed",
+            OwnerAction::Failed | OwnerAction::Editorial => "failed",
             OwnerAction::Skip => "skip",
             OwnerAction::Unskip => "unskip",
             OwnerAction::Snooze => "snooze",
@@ -294,9 +321,26 @@ pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
             },
         )
         .collect::<Result<Vec<_>>>()?;
+    let actions = sqlx::query_as::<_, (String, Option<String>, String)>(
+        "SELECT kind, reason, created_at FROM owner_actions
+         WHERE problem_id = ? ORDER BY created_at DESC, id DESC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|(kind, reason, created_at)| ActionRow {
+        kind,
+        reason,
+        created_at,
+    })
+    .collect();
+    let folder = folder_for_problem(pool, &problem.judge, &problem.external_id).await?;
     Ok(ProblemDetail {
         problem,
         submissions,
+        actions,
+        folder,
     })
 }
 
@@ -326,6 +370,8 @@ pub async fn today_queue(pool: &Pool, now: i64, utc_offset_secs: i32) -> Result<
         more: queue.more,
         done_today: queue.done_today,
         daily_cap: settings.daily_cap,
+        suggestions: suggestions(pool).await?,
+        catalogue_fetched_at: catalogue_fetched_at(pool).await?,
     })
 }
 
@@ -339,12 +385,13 @@ pub async fn record_action(
 ) -> Result<()> {
     let until = (action == OwnerAction::Snooze).then(|| end_of_local_day(now, utc_offset_secs));
     sqlx::query(
-        "INSERT INTO owner_actions (problem_id, kind, until_at, created_at)
-         VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'),
+        "INSERT INTO owner_actions (problem_id, kind, reason, until_at, created_at)
+         VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'),
                  strftime('%Y-%m-%dT%H:%M:%fZ', ?, 'unixepoch'))",
     )
     .bind(problem_id)
     .bind(action.as_str())
+    .bind(action.reason())
     .bind(until)
     .bind(now)
     .execute(pool)

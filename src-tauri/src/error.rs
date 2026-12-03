@@ -22,6 +22,8 @@ pub enum ErrorKind {
     Network,
     RateLimited,
     Upstream,
+    /// A tool the app starts (Zed, a JDK) was not found.
+    ToolMissing,
     Cancelled,
     Internal,
 }
@@ -51,6 +53,7 @@ impl From<tracker_core::Error> for CommandError {
             Error::Network(_) => (ErrorKind::Network, None),
             Error::RateLimited => (ErrorKind::RateLimited, None),
             Error::Upstream(_) => (ErrorKind::Upstream, None),
+            Error::ToolMissing(_) => (ErrorKind::ToolMissing, None),
         };
         Self {
             kind,
@@ -77,6 +80,7 @@ mod tests {
             ErrorKind::Network,
             ErrorKind::RateLimited,
             ErrorKind::Upstream,
+            ErrorKind::ToolMissing,
             ErrorKind::Cancelled,
             ErrorKind::Internal,
         ];
@@ -100,6 +104,7 @@ mod tests {
                 "network",
                 "rateLimited",
                 "upstream",
+                "toolMissing",
                 "cancelled",
                 "internal"
             ]
@@ -135,6 +140,10 @@ mod tests {
         assert_eq!(json(Error::Network("offline".into()))["kind"], "network");
         assert_eq!(json(Error::RateLimited)["kind"], "rateLimited");
         assert_eq!(json(Error::Upstream("bad".into()))["kind"], "upstream");
+        assert_eq!(
+            json(Error::ToolMissing("no zed".into()))["kind"],
+            "toolMissing"
+        );
     }
 
     #[test]

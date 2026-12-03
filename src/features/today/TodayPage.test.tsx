@@ -12,7 +12,12 @@ import { TodayPage } from "./TodayPage";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
-  return { ...actual, todayQueue: vi.fn(), recordAction: vi.fn() };
+  return {
+    ...actual,
+    todayQueue: vi.fn(),
+    recordAction: vi.fn(),
+    openProblemPage: vi.fn(),
+  };
 });
 
 afterEach(() => {
@@ -36,7 +41,15 @@ const problem: api.ProblemSummary = {
 };
 
 function queue(partial: Partial<api.TodayQueue>): api.TodayQueue {
-  return { items: [], more: 0, doneToday: 0, dailyCap: 3, ...partial };
+  return {
+    items: [],
+    more: 0,
+    doneToday: 0,
+    dailyCap: 3,
+    suggestions: [],
+    catalogueFetchedAt: "2026-12-02T08:00:00.000Z",
+    ...partial,
+  };
 }
 
 describe("TodayPage", () => {
@@ -196,6 +209,90 @@ describe("TodayPage", () => {
     it("shows each button's key", async () => {
       await ready();
       expect(document.querySelectorAll("kbd").length).toBe(8);
+    });
+  });
+
+  describe("suggestions", () => {
+    const suggestion: api.Suggestion = {
+      judge: "codeforces",
+      externalId: "4/A",
+      name: "Watermelon",
+      rating: 800,
+      solvedCount: 1234567,
+      url: "https://codeforces.com/problemset/problem/4/A",
+      started: false,
+    };
+
+    it("shows name, rating and solved count, and marks a started one", async () => {
+      vi.mocked(api.todayQueue).mockResolvedValue(
+        queue({
+          suggestions: [
+            suggestion,
+            {
+              ...suggestion,
+              externalId: "71/A",
+              name: "Way Too Long",
+              started: true,
+            },
+          ],
+        }),
+      );
+
+      render(<TodayPage dataVersion={0} />);
+
+      const list = await screen.findByRole("list", { name: "Suggestions" });
+      const [first, second] = within(list).getAllByRole("listitem");
+      expect(first.textContent).toContain("Watermelon");
+      expect(first.textContent).toContain("800");
+      expect(first.textContent).toContain("Solved by 1,234,567");
+      expect(within(first).queryByText("Started")).toBeNull();
+      expect(within(second).getByText("Started")).toBeTruthy();
+    });
+
+    it("Start opens the problem page", async () => {
+      vi.mocked(api.todayQueue).mockResolvedValue(
+        queue({ suggestions: [suggestion] }),
+      );
+      vi.mocked(api.openProblemPage).mockResolvedValue(undefined);
+      render(<TodayPage dataVersion={0} />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Start Watermelon" }),
+      );
+
+      await waitFor(() =>
+        expect(api.openProblemPage).toHaveBeenCalledWith("codeforces", "4/A"),
+      );
+    });
+
+    it("says suggestions appear after the next sync before the first fetch", async () => {
+      vi.mocked(api.todayQueue).mockResolvedValue(
+        queue({ catalogueFetchedAt: null }),
+      );
+
+      render(<TodayPage dataVersion={0} />);
+
+      expect(
+        await screen.findByText("Suggestions appear after the next sync"),
+      ).toBeTruthy();
+    });
+
+    it("keeps suggestions out of the J/K selection", async () => {
+      vi.mocked(api.todayQueue).mockResolvedValue(
+        queue({ items: [problem], suggestions: [suggestion] }),
+      );
+      render(<TodayPage dataVersion={0} />);
+      await screen.findByRole("list", { name: "Suggestions" });
+
+      fireEvent.keyDown(window, { key: "j" });
+
+      const reviews = screen.getByRole("list", { name: "Reviews" });
+      expect(within(reviews).getAllByRole("listitem")).toHaveLength(1);
+      expect(
+        screen
+          .getByRole("list", { name: "Suggestions" })
+          .querySelector("[aria-current]"),
+      ).toBeNull();
     });
   });
 });

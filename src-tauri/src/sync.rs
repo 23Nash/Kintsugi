@@ -21,6 +21,8 @@ pub struct SyncStatus {
     pub last_finished_at: Option<String>,
     /// Errors from the last run, one per failed account.
     pub errors: Vec<String>,
+    /// Problems that did not fail the sync, such as a failed catalogue refresh.
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -59,6 +61,7 @@ impl SyncSlot {
                 s.fetched = 0;
                 s.inserted = 0;
                 s.errors.clear();
+                s.warnings.clear();
             }
         });
         claimed.then_some(status)
@@ -74,6 +77,10 @@ impl SyncSlot {
 
     pub fn fail_account(&self, message: String) -> SyncStatus {
         self.update(|s| s.errors.push(message))
+    }
+
+    pub fn warn(&self, message: String) -> SyncStatus {
+        self.update(|s| s.warnings.push(message))
     }
 
     pub fn finish(&self, finished_at: String) -> SyncStatus {
@@ -116,9 +123,11 @@ mod tests {
         let second = slot.progress((500, 500), 20, 3);
         assert_eq!((second.fetched, second.inserted), (520, 503));
         slot.fail_account("x".into());
+        slot.warn("catalogue".into());
         let done = slot.finish("2026-11-30T00:00:00.000Z".into());
         assert!(!done.running);
         assert_eq!(done.errors, ["x"]);
+        assert_eq!(done.warnings, ["catalogue"]);
         assert_eq!(
             done.last_finished_at.as_deref(),
             Some("2026-11-30T00:00:00.000Z")
@@ -127,6 +136,7 @@ mod tests {
         let again = slot.begin().unwrap();
         assert_eq!((again.fetched, again.inserted), (0, 0));
         assert!(again.errors.is_empty());
+        assert!(again.warnings.is_empty());
         assert_eq!(
             again.last_finished_at.as_deref(),
             Some("2026-11-30T00:00:00.000Z")

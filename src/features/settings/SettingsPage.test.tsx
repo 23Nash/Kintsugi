@@ -20,6 +20,9 @@ vi.mock("../../lib/api", async (importOriginal) => {
     getSettings: vi.fn(),
     setTrackFailuresSince: vi.fn(),
     setDailyCap: vi.fn(),
+    practiceStatus: vi.fn(),
+    setSolutionsRoot: vi.fn(),
+    setListenerPort: vi.fn(),
   };
 });
 
@@ -29,6 +32,15 @@ const defaults: api.Settings = {
   sessionGapSecs: 14400,
   trackFailuresSince: null,
   effectiveTrackFailuresSince: "2026-11-30T00:00:00.000Z",
+  solutionsRoot: null,
+  listenerPort: 1327,
+};
+
+const listening: api.PracticeStatus = {
+  listener: { state: "listening", port: 1327 },
+  solutionsRoot: "C:\\Users\\me\\Documents\\Kintsugi Solutions",
+  zed: { found: true, path: "C:\\Zed\\zed.exe" },
+  jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
 };
 
 const tourist: api.Account = {
@@ -43,6 +55,7 @@ const tourist: api.Account = {
 beforeEach(() => {
   vi.mocked(api.health).mockResolvedValue({ appliedMigrations: 7 });
   vi.mocked(api.getSettings).mockResolvedValue(defaults);
+  vi.mocked(api.practiceStatus).mockResolvedValue(listening);
 });
 
 afterEach(() => {
@@ -125,6 +138,9 @@ describe("SettingsPage", () => {
       "Track failures since",
     )) as HTMLInputElement;
     expect(input.value).toBe("2026-11-30");
+    expect(
+      screen.getByText(/Default: 30 days before you added your first handle/),
+    ).toBeTruthy();
     const reset = screen.getByRole("button", { name: "Reset" });
     expect((reset as HTMLButtonElement).disabled).toBe(true);
     expect(
@@ -258,5 +274,135 @@ describe("SettingsPage", () => {
     rerender(<SettingsPage onAccountAdded={() => {}} dataVersion={1} />);
 
     expect(await screen.findByText("Synced just now")).toBeTruthy();
+  });
+  it("shows where folders go, the port and that the listener is running", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    const root =
+      await screen.findByLabelText<HTMLInputElement>("Solutions folder");
+    expect(root.value).toBe("");
+    expect(root.placeholder).toBe(listening.solutionsRoot);
+    expect(screen.getByLabelText<HTMLInputElement>("Listener port").value).toBe(
+      "1327",
+    );
+    expect(screen.getByText("Listening on 127.0.0.1:1327")).toBeTruthy();
+  });
+
+  it("says when the port is in use", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      listener: { state: "portInUse", port: 1327 },
+    });
+
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    expect(await screen.findByText(/Port 1327 in use/)).toBeTruthy();
+  });
+
+  it("rejects a port outside 1024 to 65535 without calling the backend", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const port = await screen.findByLabelText("Listener port");
+
+    fireEvent.change(port, { target: { value: "80" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save listener port" }));
+
+    expect(
+      await screen.findByText(/whole number from 1024 to 65535/),
+    ).toBeTruthy();
+    expect(api.setListenerPort).not.toHaveBeenCalled();
+  });
+
+  it("saves the port and shows the restarted listener", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.setListenerPort).mockResolvedValue({
+      ...defaults,
+      listenerPort: 1400,
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const port = await screen.findByLabelText("Listener port");
+
+    fireEvent.change(port, { target: { value: "1400" } });
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      listener: { state: "listening", port: 1400 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save listener port" }));
+
+    expect(await screen.findByText("Listening on 127.0.0.1:1400")).toBeTruthy();
+    expect(api.setListenerPort).toHaveBeenCalledWith(1400);
+  });
+
+  it("shows where Zed was found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    expect(await screen.findByText("Zed found: C:\\Zed\\zed.exe")).toBeTruthy();
+  });
+
+  it("says when Zed is not found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      zed: { found: false, path: null },
+      jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+
+    expect((await screen.findByText(/Zed not found/)).textContent).toContain(
+      "Install Zed",
+    );
+  });
+
+  it("shows the JDK version, or says when no JDK 21 is found", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    const { unmount } = render(
+      <SettingsPage onAccountAdded={() => {}} dataVersion={0} />,
+    );
+    expect(
+      await screen.findByText("JDK 25.0.1 found: /opt/jdk/bin/javac"),
+    ).toBeTruthy();
+    unmount();
+
+    vi.mocked(api.practiceStatus).mockResolvedValue({
+      ...listening,
+      zed: { found: true, path: "/opt/zed/zed" },
+      jdk: { found: false, version: null, path: null },
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    expect(await screen.findByText(/No JDK 21 or newer found/)).toBeTruthy();
+  });
+
+  it("saves a solutions folder and resets it to the default", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    vi.mocked(api.setSolutionsRoot).mockResolvedValueOnce({
+      ...defaults,
+      solutionsRoot: "D:\\Code",
+    });
+    render(<SettingsPage onAccountAdded={() => {}} dataVersion={0} />);
+    const root = await screen.findByLabelText("Solutions folder");
+
+    fireEvent.change(root, { target: { value: "D:\\Code" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Save solutions folder" }),
+    );
+    await waitFor(() =>
+      expect(api.setSolutionsRoot).toHaveBeenCalledWith("D:\\Code"),
+    );
+
+    vi.mocked(api.setSolutionsRoot).mockResolvedValueOnce(defaults);
+    const reset = await screen.findByRole("button", {
+      name: "Reset solutions folder",
+    });
+    await waitFor(() =>
+      expect((reset as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(reset);
+    await waitFor(() =>
+      expect(api.setSolutionsRoot).toHaveBeenLastCalledWith(null),
+    );
   });
 });

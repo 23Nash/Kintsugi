@@ -10,6 +10,7 @@ function status(seq: number, running: boolean): SyncStatus {
     inserted: 0,
     lastFinishedAt: null,
     errors: [],
+    warnings: [],
   };
 }
 

@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -22,6 +23,10 @@ vi.mock("../../lib/api", async (importOriginal) => {
     getProblem: vi.fn(),
     listAccounts: vi.fn(),
     health: vi.fn(),
+    listFolders: vi.fn(),
+    practiceStatus: vi.fn(),
+    onPracticeReceived: vi.fn(),
+    onPracticeRejected: vi.fn(),
   };
 });
 
@@ -34,16 +39,28 @@ beforeEach(() => {
     inserted: 0,
     lastFinishedAt: null,
     errors: [],
+    warnings: [],
   });
   vi.mocked(api.todayQueue).mockResolvedValue({
     items: [],
     more: 0,
     doneToday: 0,
     dailyCap: 3,
+    suggestions: [],
+    catalogueFetchedAt: null,
   });
   vi.mocked(api.listProblems).mockResolvedValue([]);
   vi.mocked(api.listAccounts).mockResolvedValue([]);
   vi.mocked(api.health).mockResolvedValue({ appliedMigrations: 7 });
+  vi.mocked(api.onPracticeReceived).mockResolvedValue(() => {});
+  vi.mocked(api.onPracticeRejected).mockResolvedValue(() => {});
+  vi.mocked(api.listFolders).mockResolvedValue([]);
+  vi.mocked(api.practiceStatus).mockResolvedValue({
+    listener: { state: "listening", port: 1327 },
+    solutionsRoot: "C:\\Solutions",
+    zed: { found: true, path: "C:\\Zed\\zed.exe" },
+    jdk: { found: true, version: "25.0.1", path: "/opt/jdk/bin/javac" },
+  });
 });
 
 afterEach(() => {
@@ -74,6 +91,59 @@ describe("AppShell", () => {
       "Settings",
     );
     expect(nav.textContent).toContain("Not synced yet");
+  });
+
+  it("lists Practice after Today in the sidebar", async () => {
+    render(<AppShell />);
+    await screen.findByRole("heading", { level: 1 });
+    const labels = screen
+      .getAllByRole("button")
+      .map((button) => button.textContent)
+      .filter((text) => ["Today", "Practice", "Problems"].includes(text ?? ""));
+    expect(labels).toEqual(["Today", "Practice", "Problems"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Practice" }));
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe(
+      "Practice",
+    );
+  });
+
+  it("brings Practice forward when a problem arrives, and shows it selected", async () => {
+    let received: (folder: api.Folder) => void = () => {};
+    vi.mocked(api.onPracticeReceived).mockImplementation((handler) => {
+      received = handler;
+      return Promise.resolve(() => {});
+    });
+    render(<AppShell />);
+    await screen.findByRole("heading", { level: 1, name: "Today" });
+    await waitFor(() => expect(api.onPracticeReceived).toHaveBeenCalled());
+
+    const folder: api.Folder = {
+      id: 4,
+      judge: "codeforces",
+      externalId: "954/G",
+      name: "G. Castle Defense",
+      url: "https://codeforces.com/problemset/problem/954/G",
+      path: "C:\\Solutions\\codeforces\\954G",
+      sourceFile: "Main.java",
+      timeLimitMs: 1500,
+      memoryLimitMb: 256,
+      interactive: false,
+      inputKind: "stdin",
+      outputKind: "stdout",
+      runsOffReason: null,
+      createdAt: "2026-12-02T10:00:00.000Z",
+    };
+    vi.mocked(api.listFolders).mockResolvedValue([folder]);
+    act(() => received(folder));
+
+    expect(
+      (await screen.findByRole("heading", { level: 2, name: folder.name }))
+        .textContent,
+    ).toBe("G. Castle Defense");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Practice",
+    );
   });
 
   it("starts a sync from the sidebar", async () => {
@@ -143,6 +213,8 @@ describe("AppShell", () => {
     vi.mocked(api.getProblem).mockResolvedValue({
       problem: summary,
       submissions: [],
+      actions: [],
+      folder: null,
     });
     render(<AppShell />);
     fireEvent.click(await screen.findByRole("button", { name: "Problems" }));

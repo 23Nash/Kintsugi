@@ -3,6 +3,7 @@ import type {
   ApiError,
   OwnerAction,
   ProblemSummary,
+  Suggestion,
   TodayQueue,
 } from "../../lib/api";
 
@@ -13,6 +14,8 @@ export type TodayState = {
   /** Kept while reloading, so the list doesn't flash. */
   queue: TodayQueue | null;
   acting: Acting | null;
+  /** A suggestion whose problem page is being opened. */
+  starting: Suggestion | null;
   error: ApiError | null;
   /** What the last action did, announced to screen readers. */
   notice: string | null;
@@ -28,12 +31,16 @@ export type TodayEvent =
   | { type: "selectMoved"; delta: 1 | -1 }
   | { type: "actOnSelected"; action: OwnerAction }
   | { type: "acted" }
-  | { type: "actFailed"; error: ApiError };
+  | { type: "actFailed"; error: ApiError }
+  | { type: "startRequested"; suggestion: Suggestion }
+  | { type: "started" }
+  | { type: "startFailed"; error: ApiError };
 
 export const initialTodayState: TodayState = {
   load: "loading",
   queue: null,
   acting: null,
+  starting: null,
   error: null,
   notice: null,
   selected: 0,
@@ -77,6 +84,8 @@ export function noticeFor({ problem, action }: Acting): string {
       return `Snoozed ${problem.name} until tomorrow`;
     case "unskip":
       return `${problem.name} is back in reviews`;
+    case "editorial":
+      return `Recorded that you read the editorial for ${problem.name}`;
   }
 }
 
@@ -136,5 +145,13 @@ export function todayReducer(state: TodayState, event: TodayEvent): TodayState {
       };
     case "actFailed":
       return { ...state, acting: null, error: event.error };
+    case "startRequested":
+      return state.starting
+        ? state
+        : { ...state, starting: event.suggestion, error: null };
+    case "started":
+      return { ...state, starting: null };
+    case "startFailed":
+      return { ...state, starting: null, error: event.error };
   }
 }
