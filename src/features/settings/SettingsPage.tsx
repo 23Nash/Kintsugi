@@ -219,6 +219,18 @@ export function SettingsPage({
     };
   }, [level.status]);
 
+  // A sync can change the worked-out level; refresh the placeholder only.
+  useEffect(() => {
+    if (dataVersion === 0) return;
+    let cancelled = false;
+    workedOutLevel().then((inferred) => {
+      if (!cancelled) levelDispatch({ type: "inferredRefreshed", inferred });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dataVersion]);
+
   const savingLevel = level.status === "ready" ? level.saving : null;
   useEffect(() => {
     if (savingLevel === null) return;
@@ -481,7 +493,7 @@ export function SettingsPage({
       </Card>
       <Card title="Level">
         {level.status === "loading" && (
-          <Spinner label="Loading level�" showLabel />
+          <Spinner label="Loading level…" showLabel />
         )}
         {level.status === "failed" && (
           <p role="alert" className="settings-page__error">

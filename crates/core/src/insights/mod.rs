@@ -21,7 +21,7 @@ use crate::{Pool, Result};
 use bands::{Band, bands, comfort_ceiling};
 use practice_next::{PracticeNext, practice_next};
 use solver::{OVERALL_CENTRE, OVERALL_SIGMA, Point, TOPIC_SIGMA, solve};
-use tags::{Tag, classify};
+use tags::parse_tags;
 
 /// A topic needs this many problems before its level is shown as an estimate.
 const MIN_PROBLEMS: usize = 3;
@@ -79,7 +79,8 @@ pub struct TopicReport {
     /// Problems to practice for the 2 weakest Weak topics.
     pub practice_next: Vec<PracticeNext>,
     pub left_out: LeftOut,
-    /// Distinct catalogue tags with no topic, ignoring the dropped ones.
+    /// Distinct tags with no topic (dropped ones ignored), counted over the
+    /// attempted, rated Codeforces problems that are in the catalogue.
     pub unmapped_tags: usize,
     /// When the problem list was last fetched; `None` if never.
     pub catalogue_fetched_at: Option<String>,
@@ -158,19 +159,8 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
             left_out.unrated += 1;
             continue;
         };
-        let raw_tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
-        let mut topics = BTreeSet::new();
-        for raw in &raw_tags {
-            match classify(raw) {
-                Tag::Topic(topic) => {
-                    topics.insert(topic);
-                }
-                Tag::Dropped => {}
-                Tag::Unknown => {
-                    unmapped.insert(raw.clone());
-                }
-            }
-        }
+        let parsed = parse_tags(&tags_json);
+        unmapped.extend(parsed.unknown);
         let read_editorial_first = first.outcome != Outcome::Failed
             && editorial_at
                 .get(&id)
@@ -181,12 +171,13 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
             Outcome::Struggled => 0.5,
             Outcome::Failed => 0.0,
         };
+        let clean = first.outcome == Outcome::Clean && !read_editorial_first;
         firsts.push(First {
             rating: rating as f64,
             score,
-            clean: score == 1.0,
+            clean,
             at: first.at,
-            topics,
+            topics: parsed.topics,
         });
     }
 

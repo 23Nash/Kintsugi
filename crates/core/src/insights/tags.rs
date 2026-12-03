@@ -1,5 +1,7 @@
 //! Codeforces tags to topics.
 
+use std::collections::BTreeSet;
+
 /// Raw tag to topic. Tags not listed and not in `DROPPED` are unknown.
 const TOPICS: &[(&str, &str)] = &[
     ("graphs", "graphs"),
@@ -70,17 +72,38 @@ pub fn canonical_topic(raw: &str) -> Option<&'static str> {
     }
 }
 
+/// A catalogue `tags` JSON array, split into topics and unknown tags.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct ParsedTags {
+    /// Distinct, sorted.
+    pub topics: BTreeSet<&'static str>,
+    /// Tags in neither the table nor `DROPPED`, in input order.
+    pub unknown: Vec<String>,
+}
+
+/// Parse a catalogue `tags` JSON array. Bad JSON gives no tags.
+pub fn parse_tags(tags_json: &str) -> ParsedTags {
+    let raw: Vec<String> = serde_json::from_str(tags_json).unwrap_or_default();
+    let mut parsed = ParsedTags::default();
+    for tag in raw {
+        match classify(&tag) {
+            Tag::Topic(topic) => {
+                parsed.topics.insert(topic);
+            }
+            Tag::Dropped => {}
+            Tag::Unknown => parsed.unknown.push(tag),
+        }
+    }
+    parsed
+}
+
 /// Sorted, distinct topics for a catalogue `tags` JSON array.
 pub fn topics_of_json(tags_json: &str) -> Vec<String> {
-    let raw: Vec<String> = serde_json::from_str(tags_json).unwrap_or_default();
-    let mut topics: Vec<String> = raw
-        .iter()
-        .filter_map(|tag| canonical_topic(tag))
+    parse_tags(tags_json)
+        .topics
+        .into_iter()
         .map(str::to_owned)
-        .collect();
-    topics.sort();
-    topics.dedup();
-    topics
+        .collect()
 }
 
 #[cfg(test)]
@@ -94,6 +117,17 @@ mod tests {
             ["dp", "graphs"]
         );
         assert!(topics_of_json("not json").is_empty());
+    }
+
+    #[test]
+    fn parse_tags_splits_topics_and_unknown() {
+        let parsed = parse_tags(r#"["dp","nope","*special","dfs and similar","dp","odd"]"#);
+        assert_eq!(
+            parsed.topics.into_iter().collect::<Vec<_>>(),
+            ["dp", "graphs"]
+        );
+        assert_eq!(parsed.unknown, ["nope", "odd"]);
+        assert_eq!(parse_tags("not json"), ParsedTags::default());
     }
 
     #[test]

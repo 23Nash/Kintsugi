@@ -27,6 +27,12 @@ export function AppShell() {
   const sync = useSync();
   const dataVersion = sync.state.finishedRuns;
 
+  // Opening Problems from a Topics row starts its filter at that topic.
+  const openedTopic = nav.screen === "problems" ? nav.topic : undefined;
+  useEffect(() => {
+    if (openedTopic) filterDispatch({ type: "showTopic", topic: openedTopic });
+  }, [openedTopic]);
+
   // A problem sent by Competitive Companion (or a refusal) brings Practice forward.
   const incoming = usePracticeEvents();
   useEffect(() => {
@@ -101,13 +107,7 @@ export function AppShell() {
         {nav.screen === "topics" && (
           <TopicsPage
             dataVersion={dataVersion}
-            onOpenTopic={(topic) => {
-              // Show the topic's problems, not a stale status or search.
-              filterDispatch({ type: "setStatus", status: "all" });
-              filterDispatch({ type: "setSearch", search: "" });
-              filterDispatch({ type: "setTopic", topic });
-              dispatch({ type: "openTopic", topic });
-            }}
+            onOpenTopic={(topic) => dispatch({ type: "openTopic", topic })}
           />
         )}
         {nav.screen === "settings" && (

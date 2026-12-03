@@ -16,7 +16,9 @@ export type ProblemsFilter = {
 export type ProblemsFilterEvent =
   | { type: "setStatus"; status: StatusFilter }
   | { type: "setSearch"; search: string }
-  | { type: "setTopic"; topic: string };
+  | { type: "setTopic"; topic: string }
+  /** Reset to one topic with no status or search, so no stale filter hides rows. */
+  | { type: "showTopic"; topic: string };
 
 export const initialProblemsFilter: ProblemsFilter = {
   status: "all",
@@ -45,6 +47,8 @@ export function problemsFilterReducer(
       return { ...state, search: event.search };
     case "setTopic":
       return { ...state, topic: event.topic };
+    case "showTopic":
+      return { status: "all", search: "", topic: event.topic };
   }
 }
 

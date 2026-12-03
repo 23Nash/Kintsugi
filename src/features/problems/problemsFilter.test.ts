@@ -95,6 +95,13 @@ describe("topic filter", () => {
     ]);
   });
 
+  it("showTopic resets status and search to one topic", () => {
+    const stale = { status: "broken", search: "abc", topic: "dp" } as const;
+    expect(
+      problemsFilterReducer(stale, { type: "showTopic", topic: "graphs" }),
+    ).toEqual({ status: "all", search: "", topic: "graphs" });
+  });
+
   it("sets the topic through the reducer and lists distinct options", () => {
     expect(
       problemsFilterReducer(initialProblemsFilter, {

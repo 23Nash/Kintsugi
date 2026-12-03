@@ -34,9 +34,6 @@
   gap: var(--space-3);
   min-height: var(--row-height);
   border-bottom: 1px solid var(--border);
-}
-
-.topics-page__row {
   cursor: pointer;
 }
 

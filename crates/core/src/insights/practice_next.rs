@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use super::TopicRow;
-use super::tags::{Tag, classify};
+use super::tags::parse_tags;
 use crate::practice::problem_page_url;
 use crate::review::suggestions::Suggestion;
 use crate::sync::codeforces::JUDGE;
@@ -57,11 +57,7 @@ pub async fn practice_next(pool: &Pool, topics: &[TopicRow]) -> Result<Vec<Pract
             if problems.len() == PER_TOPIC {
                 break;
             }
-            let raw: Vec<String> = serde_json::from_str(&tags).unwrap_or_default();
-            if !raw
-                .iter()
-                .any(|t| matches!(classify(t), Tag::Topic(topic) if topic == row.topic))
-            {
+            if !parse_tags(&tags).topics.contains(row.topic.as_str()) {
                 continue;
             }
             let url = problem_page_url(pool, JUDGE, &external_id).await?;
