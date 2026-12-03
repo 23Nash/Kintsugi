@@ -32,6 +32,15 @@ function typed(draft: string, state: LevelState = ready()): LevelState {
 }
 
 describe("levelReducer", () => {
+  it("refreshes the worked-out level without touching the draft", () => {
+    const edited = typed("1500");
+    const next = levelReducer(edited, {
+      type: "inferredRefreshed",
+      inferred: 1400,
+    });
+    expect(next).toMatchObject({ inferred: 1400, draft: "1500" });
+  });
+
   it("starts with an empty field when nothing is overridden", () => {
     expect(ready()).toMatchObject({ draft: "", inferred: 1340 });
   });

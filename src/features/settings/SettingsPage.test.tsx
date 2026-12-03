@@ -435,6 +435,24 @@ describe("SettingsPage", () => {
     expect(field.placeholder).toBe("1340");
   });
 
+  it("refreshes the worked-out level when a sync finishes", async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([]);
+    const { rerender } = render(
+      <SettingsPage onAccountAdded={() => {}} dataVersion={0} />,
+    );
+    const field = (await screen.findByLabelText(
+      "Your level",
+    )) as HTMLInputElement;
+
+    vi.mocked(api.getTopicReport).mockResolvedValue({
+      ...emptyReport,
+      inferredLevel: 1410,
+    });
+    rerender(<SettingsPage onAccountAdded={() => {}} dataVersion={1} />);
+
+    await waitFor(() => expect(field.placeholder).toBe("1410"));
+  });
+
   it("saves a level and clears it with an empty field", async () => {
     vi.mocked(api.listAccounts).mockResolvedValue([]);
     vi.mocked(api.setLevelOverride).mockResolvedValueOnce({

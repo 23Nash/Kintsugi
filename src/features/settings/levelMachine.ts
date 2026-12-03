@@ -19,6 +19,7 @@ export type LevelState =
 export type LevelEvent =
   | { type: "loaded"; settings: Settings; inferred: number | null }
   | { type: "loadFailed"; error: ApiError }
+  | { type: "inferredRefreshed"; inferred: number | null }
   | { type: "draftChanged"; draft: string }
   | { type: "saveRequested" }
   | { type: "saved"; settings: Settings; inferred: number | null }
@@ -54,6 +55,8 @@ export function levelReducer(state: LevelState, event: LevelEvent): LevelState {
   }
   if (state.status === "failed") return state;
   switch (event.type) {
+    case "inferredRefreshed":
+      return { ...state, inferred: event.inferred };
     case "draftChanged":
       return { ...state, draft: event.draft, error: null };
     case "saveRequested": {
