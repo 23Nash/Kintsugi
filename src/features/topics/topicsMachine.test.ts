@@ -21,6 +21,8 @@ const report: TopicReport = {
   level: 1500,
   levelSource: "inferred",
   topics: [row],
+  bands: [],
+  comfortCeiling: null,
   leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
   unmappedTags: 0,
   catalogueFetchedAt: "2026-12-01T10:00:00.000Z",

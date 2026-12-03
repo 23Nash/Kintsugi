@@ -100,6 +100,8 @@ describe("AppShell", () => {
       level: 1200,
       levelSource: "inferred",
       topics: [],
+      bands: [],
+      comfortCeiling: null,
       leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
       unmappedTags: 0,
       catalogueFetchedAt: null,

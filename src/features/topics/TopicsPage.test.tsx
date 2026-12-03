@@ -32,6 +32,8 @@ function report(partial: Partial<api.TopicReport>): api.TopicReport {
     level: 1500,
     levelSource: "inferred",
     topics: [],
+    bands: [],
+    comfortCeiling: null,
     leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
     unmappedTags: 0,
     catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
@@ -155,5 +157,67 @@ describe("TopicsPage", () => {
     rerender(<TopicsPage dataVersion={1} />);
 
     await waitFor(() => expect(api.getTopicReport).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows the bands table and the comfort ceiling", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({
+        topics: [topic({})],
+        bands: [
+          {
+            low: 800,
+            high: 999,
+            n: 5,
+            clean: 5,
+            cleanRate: 1,
+            lowerBound: 0.5655,
+          },
+          {
+            low: 1000,
+            high: 1199,
+            n: 4,
+            clean: 1,
+            cleanRate: 0.25,
+            lowerBound: 0.05,
+          },
+        ],
+        comfortCeiling: 800,
+      }),
+    );
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect(await screen.findByText("Comfort ceiling: 800–999")).toBeTruthy();
+    const table = screen.getByRole("table", {
+      name: "Results per rating band",
+    });
+    expect(table.textContent).toContain("1000–1199");
+    expect(table.textContent).toContain("100%");
+    expect(table.textContent).toContain("57%");
+    expect(table.textContent).toContain("25%");
+  });
+
+  it("says there is no ceiling yet when no band qualifies", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({
+        topics: [topic({})],
+        bands: [
+          {
+            low: 1000,
+            high: 1199,
+            n: 1,
+            clean: 1,
+            cleanRate: 1,
+            lowerBound: 0.21,
+          },
+        ],
+        comfortCeiling: null,
+      }),
+    );
+
+    render(<TopicsPage dataVersion={0} />);
+
+    expect(await screen.findByText(/No ceiling yet/)).toBeTruthy();
+    expect(screen.queryByText(/Comfort ceiling:/)).toBeNull();
   });
 });

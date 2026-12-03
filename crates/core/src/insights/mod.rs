@@ -3,6 +3,7 @@
 //! Nothing here is stored. Every read recomputes from the submissions, the
 //! catalogue and the owner's actions, like reviews do.
 
+pub mod bands;
 pub mod solver;
 pub mod tags;
 
@@ -16,6 +17,7 @@ use crate::settings::get_settings;
 use crate::sync::codeforces::JUDGE;
 use crate::tracker::Verdict;
 use crate::{Pool, Result};
+use bands::{Band, bands, comfort_ceiling};
 use solver::{OVERALL_CENTRE, OVERALL_SIGMA, Point, TOPIC_SIGMA, solve};
 use tags::{Tag, classify};
 
@@ -65,6 +67,10 @@ pub struct TopicReport {
     pub level_source: LevelSource,
     /// Weakest first; topics without enough data last.
     pub topics: Vec<TopicRow>,
+    /// Results per 200-point band, lowest first; empty bands are omitted.
+    pub bands: Vec<Band>,
+    /// Start of the highest band with a Wilson lower bound of at least 0.5.
+    pub comfort_ceiling: Option<i64>,
     pub left_out: LeftOut,
     /// Distinct catalogue tags with no topic, ignoring the dropped ones.
     pub unmapped_tags: usize,
@@ -76,6 +82,7 @@ pub struct TopicReport {
 struct First {
     rating: f64,
     score: f64,
+    clean: bool,
     at: i64,
     topics: BTreeSet<&'static str>,
 }
@@ -170,6 +177,7 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
         firsts.push(First {
             rating: rating as f64,
             score,
+            clean: score == 1.0,
             at: first.at,
             topics,
         });
@@ -213,10 +221,20 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
             .then((a.level + a.se).total_cmp(&(b.level + b.se)))
     });
 
+    let band_list = bands(
+        &firsts
+            .iter()
+            .map(|f| (f.rating as i64, f.clean))
+            .collect::<Vec<_>>(),
+    );
+    let ceiling = comfort_ceiling(&band_list);
+
     Ok(TopicReport {
         level,
         level_source: LevelSource::Inferred,
         topics,
+        bands: band_list,
+        comfort_ceiling: ceiling,
         left_out,
         unmapped_tags: unmapped.len(),
         catalogue_fetched_at: catalogue_fetched_at(pool).await?,
