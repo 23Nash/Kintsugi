@@ -1,8 +1,9 @@
 //! The topic report: first-attempt scoring, topic levels, weak flags, left-out counts.
 
+use tracker_core::insights::LevelSource;
 use tracker_core::insights::{TopicReport, TopicRow, topic_report};
 use tracker_core::review::{OwnerAction, record_action};
-use tracker_core::settings::set_track_failures_since;
+use tracker_core::settings::{set_level_override, set_track_failures_since};
 use tracker_core::tracker::{ImportedSubmission, NewProblem, Verdict, import_submissions};
 use tracker_core::{Pool, Result, open_in_memory};
 
@@ -379,5 +380,30 @@ async fn no_band_above_half_means_no_ceiling() -> Result<()> {
 
     assert_eq!(report.comfort_ceiling, None);
     assert_eq!(report.bands.len(), 2);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_override_replaces_the_level_and_is_the_prior_centre_for_topics() -> Result<()> {
+    let pool = open_in_memory().await?;
+    batch(&pool, "math", 1, &[(AC, 0)]).await?;
+    let worked_out = topic_report(&pool, NOW).await?;
+    assert_eq!(worked_out.level_source, LevelSource::Inferred);
+    assert_eq!(worked_out.inferred_level, worked_out.level);
+
+    set_level_override(&pool, Some(2400)).await?;
+    let report = topic_report(&pool, NOW).await?;
+
+    assert_eq!(report.level, 2400.0);
+    assert_eq!(report.level_source, LevelSource::Override);
+    assert_eq!(report.inferred_level, worked_out.level);
+    let math = row(&report, "math");
+    // One problem barely moves a topic off its prior centre.
+    assert!(
+        math.level > worked_out.level + 300.0,
+        "level {}",
+        math.level
+    );
+    assert_eq!(math.gap, 2400.0 - math.level);
     Ok(())
 }

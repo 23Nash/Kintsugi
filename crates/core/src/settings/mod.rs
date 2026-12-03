@@ -25,6 +25,8 @@ pub struct Settings {
     pub solutions_root: Option<String>,
     /// Port of the Competitive Companion listener on 127.0.0.1, 1024 to 65535.
     pub listener_port: i64,
+    /// The owner's own overall level, 0 to 4000; `None` means worked out from first attempts.
+    pub level_override: Option<i64>,
 }
 
 /// The cutoff in force as unix seconds; failures before it are history.
@@ -50,9 +52,18 @@ pub async fn get_settings(pool: &Pool) -> Result<Settings> {
         track_failures_since,
         solutions_root,
         listener_port,
-    ): (i64, i64, i64, Option<String>, Option<String>, i64) = sqlx::query_as(
+        level_override,
+    ): (
+        i64,
+        i64,
+        i64,
+        Option<String>,
+        Option<String>,
+        i64,
+        Option<i64>,
+    ) = sqlx::query_as(
         "SELECT daily_cap, struggle_threshold, session_gap_secs, track_failures_since,
-                solutions_root, listener_port
+                solutions_root, listener_port, level_override
          FROM settings WHERE id = 1",
     )
     .fetch_one(pool)
@@ -65,6 +76,7 @@ pub async fn get_settings(pool: &Pool) -> Result<Settings> {
         effective_track_failures_since: track_failures_cutoff(pool).await?.map(iso_from_unix),
         solutions_root,
         listener_port,
+        level_override,
     })
 }
 
@@ -157,6 +169,25 @@ pub async fn set_listener_port(pool: &Pool, port: i64) -> Result<Settings> {
          WHERE id = 1",
     )
     .bind(port)
+    .execute(pool)
+    .await?;
+    get_settings(pool).await
+}
+
+/// Sets the overall level, 0 to 4000, or clears it with `None` to use the worked-out level.
+pub async fn set_level_override(pool: &Pool, level: Option<i64>) -> Result<Settings> {
+    if level.is_some_and(|value| !(0..=4000).contains(&value)) {
+        return Err(Error::Validation {
+            message: "the level must be between 0 and 4000".into(),
+            field: Some("levelOverride".into()),
+        });
+    }
+    sqlx::query(
+        "UPDATE settings SET level_override = ?,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = 1",
+    )
+    .bind(level)
     .execute(pool)
     .await?;
     get_settings(pool).await
