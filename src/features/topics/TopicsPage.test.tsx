@@ -171,6 +171,16 @@ describe("TopicsPage", () => {
     expect(await screen.findByText("No rated attempts yet")).toBeTruthy();
   });
 
+  it("shows the left-out footnote in the empty state", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({ leftOut: { unrated: 2, notInCatalogue: 1, otherJudge: 0 } }),
+    );
+
+    render(<TopicsPage dataVersion={0} onOpenTopic={() => {}} />);
+
+    expect(await screen.findByText(/2 unrated/)).toBeTruthy();
+  });
+
   it("shows the error", async () => {
     vi.mocked(api.getTopicReport).mockRejectedValue({
       kind: "database",

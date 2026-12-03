@@ -10,7 +10,7 @@ export type TopicsState =
       starting: Suggestion | null;
       startError: ApiError | null;
     }
-  /** Nothing to rank: the catalogue was never fetched, or no rated attempts. */
+  /** Nothing to show: the catalogue was never fetched, or no rated first attempts. */
   | { status: "empty"; reason: "syncFirst" | "noAttempts"; report: TopicReport }
   | { status: "error"; error: ApiError };
 
@@ -36,7 +36,9 @@ export function topicsReducer(
       const { report } = event;
       if (report.catalogueFetchedAt === null)
         return { status: "empty", reason: "syncFirst", report };
-      if (report.topics.length === 0)
+      // Bands exist whenever a rated first attempt does, even if every tag
+      // on it was dropped or unmapped.
+      if (report.topics.length === 0 && report.bands.length === 0)
         return { status: "empty", reason: "noAttempts", report };
       return { status: "loaded", report, starting: null, startError: null };
     }

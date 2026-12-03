@@ -55,6 +55,21 @@ describe("topicsReducer", () => {
     ).toEqual({ status: "empty", reason: "noAttempts", report: none });
   });
 
+  it("still shows bands when every tag was dropped or unmapped", () => {
+    const band = {
+      low: 800,
+      high: 999,
+      n: 1,
+      clean: 1,
+      cleanRate: 1,
+      lowerBound: 0.2,
+    };
+    const bandsOnly = { ...report, topics: [], bands: [band] };
+    expect(
+      topicsReducer(initialTopicsState, { type: "loaded", report: bandsOnly }),
+    ).toMatchObject({ status: "loaded" });
+  });
+
   it("fails with the error", () => {
     const error = { kind: "internal", message: "boom" } as const;
     expect(

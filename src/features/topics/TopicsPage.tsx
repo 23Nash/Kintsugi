@@ -57,10 +57,14 @@ const BAND_COLUMNS: readonly Column<RatingBand>[] = [
   },
 ];
 
-function ceilingText(ceiling: number | null): string {
-  return ceiling === null
-    ? "No ceiling yet: no band has enough clean first attempts."
-    : `Comfort ceiling: ${ceiling}–${ceiling + 199}`;
+function ceilingText(report: TopicReport): string {
+  const { comfortCeiling, bands } = report;
+  if (comfortCeiling === null)
+    return "No ceiling yet: no band has enough clean first attempts.";
+  const band = bands.find((b) => b.low === comfortCeiling);
+  return band
+    ? `Comfort ceiling: ${band.low}–${band.high}`
+    : `Comfort ceiling: ${comfortCeiling}`;
 }
 
 function footnote(report: TopicReport): string {
@@ -151,9 +155,18 @@ export function TopicsPage({ dataVersion, onOpenTopic }: TopicsPageProps) {
             problems.
           </EmptyState>
         ))}
+      {state.status === "empty" && (
+        <p className="topics-page__footnote">{footnote(state.report)}</p>
+      )}
       {state.status === "loaded" && (
         <>
           <Card title="Topics, weakest first">
+            {state.report.topics.length === 0 && (
+              <p className="topics-page__none">
+                No topics: the tags on your rated problems are dropped or
+                unmapped.
+              </p>
+            )}
             <ul className="topics-page__list">
               {state.report.topics.map((row) => (
                 <li
@@ -199,9 +212,7 @@ export function TopicsPage({ dataVersion, onOpenTopic }: TopicsPageProps) {
             </ul>
           </Card>
           <Card title="Rating bands">
-            <p className="topics-page__ceiling">
-              {ceilingText(state.report.comfortCeiling)}
-            </p>
+            <p className="topics-page__ceiling">{ceilingText(state.report)}</p>
             <Table
               caption="Results per rating band"
               columns={BAND_COLUMNS}
