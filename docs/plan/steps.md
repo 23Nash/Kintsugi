@@ -181,6 +181,8 @@ This needs only M0, so it can start early. New UI pieces must use the color toke
 
 ## M4c: Practice flow
 
+**Spec:** [#37](https://github.com/23Nash/Kintsugi/issues/37)
+
 **Goal:** pick a problem, solve it in Zed with its sample tests running on every save, then submit on the judge.
 
 The design is in [ADR 0005](../adr/0005-practice-flow-in-own-editor.md), and the review rule changes are in [ADR 0006](../adr/0006-review-rules-for-a-beginner.md). Check the facts in [practice-flow-facts.md](../research/practice-flow-facts.md) before speccing.
