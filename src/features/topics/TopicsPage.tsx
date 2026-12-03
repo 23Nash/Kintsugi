@@ -3,6 +3,7 @@ import { getTopicReport, toApiError, type TopicReport } from "../../lib/api";
 import { Badge } from "../../ui/Badge/Badge";
 import { Card } from "../../ui/Card/Card";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
+import { Meter } from "../../ui/Meter/Meter";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import {
   describeTopic,
@@ -15,6 +16,10 @@ export type TopicsPageProps = {
   /** Changes when a sync finishes; the report reloads. */
   dataVersion: number;
 };
+
+/** Rating scale the topic bars share; levels outside it clamp. */
+const BAR_MIN = 800;
+const BAR_MAX = 2800;
 
 function count(n: number, noun: string): string {
   return `${n} ${noun}`;
@@ -108,6 +113,16 @@ export function TopicsPage({ dataVersion }: TopicsPageProps) {
                   <span className="topics-page__topic">{row.topic}</span>
                   <span className="topics-page__level" aria-hidden="true">
                     {Math.round(row.level)} ± {Math.round(row.se)}
+                  </span>
+                  <span className="topics-page__bar">
+                    <Meter
+                      value={row.level}
+                      min={BAR_MIN}
+                      max={BAR_MAX}
+                      reference={state.report.level}
+                      muted={!row.enoughData}
+                      label={`${row.topic} level ${Math.round(row.level)}, your overall level ${Math.round(state.report.level)}`}
+                    />
                   </span>
                   <span className="topics-page__n" aria-hidden="true">
                     {row.n} {row.n === 1 ? "problem" : "problems"}

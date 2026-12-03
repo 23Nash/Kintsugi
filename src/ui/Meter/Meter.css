@@ -1,0 +1,26 @@
+.ui-meter {
+  position: relative;
+  height: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.ui-meter__fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+
+.ui-meter__tick {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  bottom: calc(var(--space-1) * -1);
+  width: var(--focus-width);
+  background: var(--text);
+}
+
+.ui-meter--muted .ui-meter__fill,
+.ui-meter--muted .ui-meter__tick {
+  background: var(--text-disabled);
+}

@@ -29,7 +29,7 @@
 
 .topics-page__row {
   display: grid;
-  grid-template-columns: 1fr 8rem 7rem 10rem;
+  grid-template-columns: 1fr 8rem 8rem 7rem 10rem;
   align-items: center;
   gap: var(--space-3);
   min-height: var(--row-height);
