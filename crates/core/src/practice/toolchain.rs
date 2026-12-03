@@ -478,14 +478,20 @@ mod tests {
 
     #[test]
     fn version_text_joins_stdout_and_stderr_so_either_parses() {
-        let on_stdout = version_text(b"javac 25.0.1
-", b"");
+        let on_stdout = version_text(
+            b"javac 25.0.1
+",
+            b"",
+        );
         assert_eq!(
             parse_javac_version(&on_stdout),
             Some((25, "25.0.1".to_owned()))
         );
-        let on_stderr = version_text(b"", b"javac 1.8.0_292
-");
+        let on_stderr = version_text(
+            b"",
+            b"javac 1.8.0_292
+",
+        );
         assert_eq!(
             parse_javac_version(&on_stderr),
             Some((8, "1.8.0_292".to_owned()))

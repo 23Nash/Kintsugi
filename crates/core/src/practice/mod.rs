@@ -30,4 +30,6 @@ pub use toolchain::{
     parse_javac_version, run_command,
 };
 pub use watch::{DEBOUNCE, RunFn, RunQueue, Watcher};
-pub use zed::{ZedCommand, ZedStatus, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command};
+pub use zed::{
+    ZedCommand, ZedStatus, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command,
+};
