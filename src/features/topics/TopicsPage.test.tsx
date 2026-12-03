@@ -1,11 +1,17 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/api";
 import { TopicsPage } from "./TopicsPage";
 
 vi.mock("../../lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../lib/api")>();
-  return { ...actual, getTopicReport: vi.fn() };
+  return { ...actual, getTopicReport: vi.fn(), openProblemPage: vi.fn() };
 });
 
 afterEach(() => {
@@ -35,6 +41,7 @@ function report(partial: Partial<api.TopicReport>): api.TopicReport {
     topics: [],
     bands: [],
     comfortCeiling: null,
+    practiceNext: [],
     leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
     unmappedTags: 0,
     catalogueFetchedAt: "2026-12-01T10:00:00.000Z",
@@ -243,6 +250,7 @@ describe("TopicsPage", () => {
           },
         ],
         comfortCeiling: null,
+        practiceNext: [],
       }),
     );
 
@@ -250,5 +258,91 @@ describe("TopicsPage", () => {
 
     expect(await screen.findByText(/No ceiling yet/)).toBeTruthy();
     expect(screen.queryByText(/Comfort ceiling:/)).toBeNull();
+  });
+
+  describe("practice next", () => {
+    const watermelon: api.Suggestion = {
+      judge: "codeforces",
+      externalId: "4/A",
+      name: "Watermelon",
+      rating: 1300,
+      solvedCount: 1000,
+      url: "https://codeforces.com/problemset/problem/4/A",
+      started: false,
+    };
+
+    it("lists problems per weak topic, marks started, and starts one", async () => {
+      vi.mocked(api.getTopicReport).mockResolvedValue(
+        report({
+          topics: [topic({ weak: true })],
+          practiceNext: [
+            {
+              topic: "dp",
+              problems: [
+                watermelon,
+                {
+                  ...watermelon,
+                  externalId: "5/B",
+                  name: "Cake",
+                  started: true,
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      vi.mocked(api.openProblemPage).mockResolvedValue(undefined);
+      render(<TopicsPage dataVersion={0} />);
+
+      const start = await screen.findByRole("button", {
+        name: "Start Watermelon",
+      });
+      expect(screen.getByRole("heading", { name: "dp" })).toBeTruthy();
+      expect(screen.getAllByText("Started")).toHaveLength(1);
+      expect(start.tabIndex).toBe(0);
+      expect(screen.getByRole("button", { name: "Start Cake" }).tabIndex).toBe(
+        0,
+      );
+
+      fireEvent.click(start);
+
+      await waitFor(() =>
+        expect(api.openProblemPage).toHaveBeenCalledWith("codeforces", "4/A"),
+      );
+    });
+
+    it("shows a message when the catalogue has no match", async () => {
+      vi.mocked(api.getTopicReport).mockResolvedValue(
+        report({
+          topics: [topic({ weak: true })],
+          practiceNext: [{ topic: "dp", problems: [] }],
+        }),
+      );
+      render(<TopicsPage dataVersion={0} />);
+
+      expect(
+        await screen.findByText(/No unsolved problems in the catalogue/),
+      ).toBeTruthy();
+    });
+
+    it("shows the error when the page cannot be opened", async () => {
+      vi.mocked(api.getTopicReport).mockResolvedValue(
+        report({
+          topics: [topic({ weak: true })],
+          practiceNext: [{ topic: "dp", problems: [watermelon] }],
+        }),
+      );
+      vi.mocked(api.openProblemPage).mockRejectedValue({
+        kind: "internal",
+        message: "no browser",
+      });
+      render(<TopicsPage dataVersion={0} />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Start Watermelon" }),
+      );
+
+      expect(await screen.findByText(/no browser/)).toBeTruthy();
+    });
   });
 });

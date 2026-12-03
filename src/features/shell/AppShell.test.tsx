@@ -107,6 +107,7 @@ describe("AppShell", () => {
       topics: [],
       bands: [],
       comfortCeiling: null,
+      practiceNext: [],
       leftOut: { unrated: 0, notInCatalogue: 0, otherJudge: 0 },
       unmappedTags: 0,
       catalogueFetchedAt: null,

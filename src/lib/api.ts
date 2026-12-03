@@ -218,6 +218,13 @@ export type RatingBand = {
   lowerBound: number;
 };
 
+/** Problems to practice for one weak topic. */
+export type PracticeNext = {
+  topic: string;
+  /** At most 3; empty when the catalogue has no match. */
+  problems: Suggestion[];
+};
+
 export type TopicReport = {
   /** The level in force: the override if set, else the worked-out one. */
   level: number;
@@ -230,6 +237,8 @@ export type TopicReport = {
   bands: RatingBand[];
   /** Start of the highest band with a lower bound of at least 0.5; null if none. */
   comfortCeiling: number | null;
+  /** For the 2 weakest Weak topics. */
+  practiceNext: PracticeNext[];
   leftOut: { unrated: number; notInCatalogue: number; otherJudge: number };
   /** Distinct catalogue tags that have no topic. */
   unmappedTags: number;

@@ -1,9 +1,15 @@
 // Pure state machine for the Topics screen. No React, no I/O.
-import type { ApiError, TopicReport } from "../../lib/api";
+import type { ApiError, Suggestion, TopicReport } from "../../lib/api";
 
 export type TopicsState =
   | { status: "loading" }
-  | { status: "loaded"; report: TopicReport }
+  | {
+      status: "loaded";
+      report: TopicReport;
+      /** A practice problem whose page is being opened. */
+      starting: Suggestion | null;
+      startError: ApiError | null;
+    }
   /** Nothing to rank: the catalogue was never fetched, or no rated attempts. */
   | { status: "empty"; reason: "syncFirst" | "noAttempts"; report: TopicReport }
   | { status: "error"; error: ApiError };
@@ -11,7 +17,10 @@ export type TopicsState =
 export type TopicsEvent =
   | { type: "load" }
   | { type: "loaded"; report: TopicReport }
-  | { type: "loadFailed"; error: ApiError };
+  | { type: "loadFailed"; error: ApiError }
+  | { type: "startRequested"; suggestion: Suggestion }
+  | { type: "started" }
+  | { type: "startFailed"; error: ApiError };
 
 export const initialTopicsState: TopicsState = { status: "loading" };
 
@@ -29,11 +38,21 @@ export function topicsReducer(
         return { status: "empty", reason: "syncFirst", report };
       if (report.topics.length === 0)
         return { status: "empty", reason: "noAttempts", report };
-      return { status: "loaded", report };
+      return { status: "loaded", report, starting: null, startError: null };
     }
     case "loadFailed":
       return state.status === "loading"
         ? { status: "error", error: event.error }
+        : state;
+    case "startRequested":
+      return state.status === "loaded" && !state.starting
+        ? { ...state, starting: event.suggestion, startError: null }
+        : state;
+    case "started":
+      return state.status === "loaded" ? { ...state, starting: null } : state;
+    case "startFailed":
+      return state.status === "loaded"
+        ? { ...state, starting: null, startError: event.error }
         : state;
   }
 }
