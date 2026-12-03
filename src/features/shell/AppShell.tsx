@@ -13,6 +13,7 @@ import { SyncIndicator } from "../sync/SyncIndicator";
 import { shouldSyncOnLaunch } from "../sync/launchSync";
 import { useSync } from "../sync/useSync";
 import { TodayPage } from "../today/TodayPage";
+import { TopicsPage } from "../topics/TopicsPage";
 import { SCREENS, initialNavState, navReducer, sectionOf } from "./navMachine";
 import "./AppShell.css";
 
@@ -97,6 +98,7 @@ export function AppShell() {
             onBack={() => dispatch({ type: "back" })}
           />
         )}
+        {nav.screen === "topics" && <TopicsPage dataVersion={dataVersion} />}
         {nav.screen === "settings" && (
           <SettingsPage onAccountAdded={sync.start} dataVersion={dataVersion} />
         )}

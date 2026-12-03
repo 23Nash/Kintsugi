@@ -1,0 +1,131 @@
+import { useEffect, useReducer } from "react";
+import { getTopicReport, toApiError, type TopicReport } from "../../lib/api";
+import { Badge } from "../../ui/Badge/Badge";
+import { Card } from "../../ui/Card/Card";
+import { EmptyState } from "../../ui/EmptyState/EmptyState";
+import { Spinner } from "../../ui/Spinner/Spinner";
+import {
+  describeTopic,
+  initialTopicsState,
+  topicsReducer,
+} from "./topicsMachine";
+import "./TopicsPage.css";
+
+export type TopicsPageProps = {
+  /** Changes when a sync finishes; the report reloads. */
+  dataVersion: number;
+};
+
+function count(n: number, noun: string): string {
+  return `${n} ${noun}`;
+}
+
+function footnote(report: TopicReport): string {
+  const { unrated, notInCatalogue, otherJudge } = report.leftOut;
+  const parts = [
+    unrated > 0 && `${count(unrated, "unrated")}`,
+    notInCatalogue > 0 && `${count(notInCatalogue, "not in the catalogue")}`,
+    otherJudge > 0 && `${count(otherJudge, "from other judges")}`,
+  ].filter(Boolean);
+  const left =
+    parts.length > 0 ? `Left out: ${parts.join(", ")}. ` : "Nothing left out. ";
+  return `${left}${count(report.unmappedTags, "unmapped tags")}.`;
+}
+
+export function TopicsPage({ dataVersion }: TopicsPageProps) {
+  const [state, dispatch] = useReducer(topicsReducer, initialTopicsState);
+
+  useEffect(() => {
+    if (dataVersion > 0) dispatch({ type: "load" });
+  }, [dataVersion]);
+
+  useEffect(() => {
+    if (state.status !== "loading") return;
+    let cancelled = false;
+    getTopicReport().then(
+      (report) => {
+        if (!cancelled) dispatch({ type: "loaded", report });
+      },
+      (error: unknown) => {
+        if (!cancelled)
+          dispatch({ type: "loadFailed", error: toApiError(error) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [state.status]);
+
+  return (
+    <div className="topics-page">
+      <header className="topics-page__header">
+        <h1>Topics</h1>
+        {state.status === "loaded" && (
+          <p className="topics-page__summary">
+            Your level: {Math.round(state.report.level)} (
+            {state.report.levelSource === "override"
+              ? "set by you"
+              : "worked out from your first attempts"}
+            )
+          </p>
+        )}
+      </header>
+      {state.status === "loading" && (
+        <Spinner label="Loading topics…" showLabel announce={false} />
+      )}
+      {state.status === "error" && (
+        <p role="alert" className="topics-page__error">
+          Could not load topics: {state.error.message}
+        </p>
+      )}
+      {state.status === "empty" &&
+        (state.reason === "syncFirst" ? (
+          <EmptyState icon="inbox" title="Sync first">
+            The problem list has not been fetched yet. Sync, then Topics can
+            tell problems apart by topic.
+          </EmptyState>
+        ) : (
+          <EmptyState icon="inbox" title="No rated attempts yet">
+            Topics appear once you have first attempts on rated Codeforces
+            problems.
+          </EmptyState>
+        ))}
+      {state.status === "loaded" && (
+        <>
+          <Card title="Topics, weakest first">
+            <ul className="topics-page__list">
+              {state.report.topics.map((row) => (
+                <li
+                  key={row.topic}
+                  className={
+                    row.enoughData
+                      ? "topics-page__row"
+                      : "topics-page__row topics-page__row--muted"
+                  }
+                  tabIndex={0}
+                  aria-label={describeTopic(row)}
+                >
+                  <span className="topics-page__topic">{row.topic}</span>
+                  <span className="topics-page__level" aria-hidden="true">
+                    {Math.round(row.level)} ± {Math.round(row.se)}
+                  </span>
+                  <span className="topics-page__n" aria-hidden="true">
+                    {row.n} {row.n === 1 ? "problem" : "problems"}
+                  </span>
+                  <span className="topics-page__marker" aria-hidden="true">
+                    {!row.enoughData ? (
+                      <Badge tone="neutral">Not enough data</Badge>
+                    ) : row.weak ? (
+                      <Badge tone="accent">Weak</Badge>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <p className="topics-page__footnote">{footnote(state.report)}</p>
+        </>
+      )}
+    </div>
+  );
+}
