@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 
+use crate::practice::problem_page_url;
 use crate::sync::problemset::SOURCE;
 use crate::{Pool, Result};
 
@@ -21,6 +22,8 @@ pub struct Suggestion {
     pub name: String,
     pub rating: i64,
     pub solved_count: i64,
+    /// The problem's page on its judge.
+    pub url: String,
     /// A Solution folder exists for it.
     pub started: bool,
 }
@@ -45,19 +48,20 @@ pub async fn suggestions(pool: &Pool) -> Result<Vec<Suggestion>> {
     .bind(LIMIT)
     .fetch_all(pool)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(
-            |(judge, external_id, name, rating, solved_count, started)| Suggestion {
-                judge,
-                external_id,
-                name,
-                rating,
-                solved_count,
-                started,
-            },
-        )
-        .collect())
+    let mut found = Vec::with_capacity(rows.len());
+    for (judge, external_id, name, rating, solved_count, started) in rows {
+        let url = problem_page_url(pool, &judge, &external_id).await?;
+        found.push(Suggestion {
+            judge,
+            external_id,
+            name,
+            rating,
+            solved_count,
+            url,
+            started,
+        });
+    }
+    Ok(found)
 }
 
 /// When the catalogue was last fetched, or `None` if never.

@@ -168,19 +168,40 @@ fn probe_javac(javac: &Path) -> Option<String> {
         process.creation_flags(CREATE_NO_WINDOW);
     }
     let output = process.output().ok()?;
-    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-    text.push('\n');
-    text.push_str(&String::from_utf8_lossy(&output.stderr));
-    Some(text)
+    Some(version_text(&output.stdout, &output.stderr))
+}
+
+/// What `javac -version` printed: newer JDKs write it to stdout, older ones to stderr.
+fn version_text(stdout: &[u8], stderr: &[u8]) -> String {
+    format!(
+        "{}\n{}",
+        String::from_utf8_lossy(stdout),
+        String::from_utf8_lossy(stderr)
+    )
 }
 
 /// A JDK 21 or newer on this machine, from the real environment. Blocks while it
 /// runs `javac -version`; call it off the async runtime.
 pub fn locate_jdk() -> Option<Jdk> {
-    let java_home = std::env::var_os("JAVA_HOME").map(PathBuf::from);
-    let path_var = std::env::var_os("PATH");
+    locate_jdk_in(|name| std::env::var_os(name), probe_javac)
+}
+
+/// [`locate_jdk`] with the environment and the probe passed in.
+fn locate_jdk_in(
+    env: impl Fn(&str) -> Option<OsString>,
+    probe: impl Fn(&Path) -> Option<String>,
+) -> Option<Jdk> {
+    let java_home = env("JAVA_HOME").map(PathBuf::from);
+    let path_var = env("PATH");
     let candidates = jdk_candidates(java_home.as_deref(), path_var.as_deref());
-    find_jdk(&candidates, probe_javac)
+    find_jdk(&candidates, probe)
+}
+
+/// `ToolMissing`: no JDK 21 or newer.
+pub(crate) fn jdk_missing() -> Error {
+    Error::ToolMissing(
+        "No JDK 21 or newer was found. Set JAVA_HOME, or add javac and java to PATH.".to_owned(),
+    )
 }
 
 /// The real toolchain: a located JDK.
@@ -193,16 +214,6 @@ impl JdkToolchain {
     pub fn new(jdk: Jdk) -> Self {
         Self { jdk }
     }
-
-    /// `ToolMissing` when no JDK 21 or newer is found. Blocks briefly.
-    pub fn locate() -> Result<Self> {
-        locate_jdk().map(Self::new).ok_or_else(|| {
-            Error::ToolMissing(
-                "No JDK 21 or newer was found. Set JAVA_HOME, or add javac and java to PATH."
-                    .to_owned(),
-            )
-        })
-    }
 }
 
 /// Everything a pipe yields until it closes, as lossy UTF-8.
@@ -214,15 +225,29 @@ async fn read_all<R: tokio::io::AsyncRead + Unpin>(pipe: Option<R>) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// `taskkill /F /T /PID <pid>`: force-ends the process and its children.
+#[cfg(windows)]
+fn taskkill_command(pid: u32) -> CommandLine {
+    CommandLine {
+        program: "taskkill".into(),
+        args: ["/F", "/T", "/PID"]
+            .map(OsString::from)
+            .into_iter()
+            .chain([pid.to_string().into()])
+            .collect(),
+    }
+}
+
 /// Stops the process and reaps it. On Windows the JDK's `java.exe` can start a
 /// second `java.exe` that does the work, and killing only the first leaves it
 /// running, so `taskkill /T` ends the whole tree first.
 async fn kill_tree(child: &mut tokio::process::Child) {
     #[cfg(windows)]
     if let Some(pid) = child.id() {
-        let mut taskkill = tokio::process::Command::new("taskkill");
+        let command = taskkill_command(pid);
+        let mut taskkill = tokio::process::Command::new(&command.program);
         taskkill
-            .args(["/F", "/T", "/PID", &pid.to_string()])
+            .args(&command.args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -440,6 +465,71 @@ mod tests {
         assert_eq!(jdk.version, "25.0.1");
         assert_eq!(find_jdk(&candidates, |_| Some("javac 17".to_owned())), None);
         assert_eq!(find_jdk(&candidates, |_| None), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn taskkill_ends_the_whole_tree_by_pid() {
+        let command = taskkill_command(4242);
+        assert_eq!(command.program, PathBuf::from("taskkill"));
+        assert_eq!(strs(&command.args), ["/F", "/T", "/PID", "4242"]);
+    }
+
+    #[test]
+    fn version_text_joins_stdout_and_stderr_so_either_parses() {
+        let on_stdout = version_text(
+            b"javac 25.0.1
+",
+            b"",
+        );
+        assert_eq!(
+            parse_javac_version(&on_stdout),
+            Some((25, "25.0.1".to_owned()))
+        );
+        let on_stderr = version_text(
+            b"",
+            b"javac 1.8.0_292
+",
+        );
+        assert_eq!(
+            parse_javac_version(&on_stderr),
+            Some((8, "1.8.0_292".to_owned()))
+        );
+        assert_eq!(parse_javac_version(&version_text(b"", b"")), None);
+        assert_eq!(parse_javac_version(&version_text(&[0xff, 0xfe], b"")), None);
+    }
+
+    #[test]
+    fn locate_jdk_reads_java_home_first_then_path() {
+        let dir = crate::test_dir::unique_dir("locate-jdk").unwrap();
+        let suffix = std::env::consts::EXE_SUFFIX;
+        let make = |name: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join(format!("javac{suffix}")), "").unwrap();
+            std::fs::write(bin.join(format!("java{suffix}")), "").unwrap();
+            bin
+        };
+        let home_bin = make("home");
+        let path_bin = make("onpath");
+        let path = std::env::join_paths([path_bin.clone()]).unwrap();
+        let home = dir.join("home");
+        let probe = |_: &Path| Some("javac 25.0.1".to_owned());
+
+        let env = |name: &str| match name {
+            "JAVA_HOME" => Some(home.clone().into_os_string()),
+            "PATH" => Some(path.clone()),
+            _ => None,
+        };
+        let jdk = locate_jdk_in(env, probe).unwrap();
+        assert!(jdk.javac.starts_with(&home_bin));
+
+        let path_only = |name: &str| (name == "PATH").then(|| path.clone());
+        let jdk = locate_jdk_in(path_only, probe).unwrap();
+        assert!(jdk.javac.starts_with(&path_bin));
+
+        assert_eq!(locate_jdk_in(|_| None, probe), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

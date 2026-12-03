@@ -139,11 +139,19 @@ async fn drive(watching: Watching, source: PathBuf, run: RunFn) {
         let Some(folder) = lock(&watching).get(&source).map(|w| w.folder.clone()) else {
             return;
         };
-        run(folder).await;
-        let again = lock(&watching)
-            .get_mut(&source)
-            .is_some_and(|watched| watched.queue.finished());
-        if !again {
+        // Its own task, so a panic in the run is caught here instead of ending
+        // this one with the queue still `Running`.
+        let task = Arc::clone(&run);
+        let ran = tokio::spawn(async move { task(folder).await }).await;
+        let mut map = lock(&watching);
+        let Some(watched) = map.get_mut(&source) else {
+            return;
+        };
+        if ran.is_err() {
+            watched.queue = RunQueue::Idle;
+            return;
+        }
+        if !watched.queue.finished() {
             return;
         }
     }
@@ -151,7 +159,45 @@ async fn drive(watching: Watching, source: PathBuf, run: RunFn) {
 
 #[cfg(test)]
 mod tests {
-    use super::RunQueue;
+    use super::*;
+
+    fn folder() -> Folder {
+        Folder {
+            id: 1,
+            judge: "codeforces".into(),
+            external_id: "1/A".into(),
+            name: "n".into(),
+            url: "u".into(),
+            path: "p".into(),
+            source_file: "Main.java".into(),
+            time_limit_ms: None,
+            memory_limit_mb: None,
+            interactive: false,
+            input_kind: "stdin".into(),
+            output_kind: "stdout".into(),
+            runs_off_reason: None,
+            created_at: "t".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_panicking_run_returns_the_queue_to_idle() {
+        let source = PathBuf::from("p").join("Main.java");
+        let watching: Watching = Arc::default();
+        lock(&watching).insert(
+            source.clone(),
+            Watched {
+                folder: folder(),
+                queue: RunQueue::Running,
+            },
+        );
+        let run: RunFn = Arc::new(|_| Box::pin(async { panic!("run failed") }));
+
+        drive(Arc::clone(&watching), source.clone(), run).await;
+
+        assert_eq!(lock(&watching)[&source].queue, RunQueue::Idle);
+        assert!(lock(&watching).get_mut(&source).unwrap().queue.save());
+    }
 
     #[test]
     fn a_save_while_idle_starts_a_run() {

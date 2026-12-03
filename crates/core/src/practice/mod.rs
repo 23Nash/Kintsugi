@@ -7,6 +7,7 @@ mod folder;
 mod listener;
 mod page;
 mod run;
+mod runner;
 mod template;
 mod toolchain;
 mod watch;
@@ -22,10 +23,13 @@ pub use run::{
     FolderReport, Reports, RunReport, TestResult, TestStatus, WALL_LIMIT, build_dir, run_folder,
     tokens_equal,
 };
+pub use runner::Runner;
 pub use toolchain::{
     CommandLine, CompileOutcome, JAVA_RELEASE, Jdk, JdkCandidate, JdkStatus, JdkToolchain,
     RunOutput, Toolchain, compile_command, find_jdk, jdk_candidates, locate_jdk,
     parse_javac_version, run_command,
 };
 pub use watch::{DEBOUNCE, RunFn, RunQueue, Watcher};
-pub use zed::{ZedCommand, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command};
+pub use zed::{
+    ZedCommand, ZedStatus, find_zed, locate_zed, open as open_in_zed, zed_candidates, zed_command,
+};

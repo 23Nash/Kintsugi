@@ -1,5 +1,7 @@
 use tracker_core::accounts::{add_account, list_accounts, remove_account};
-use tracker_core::settings::{get_settings, set_daily_cap, set_listener_port, set_solutions_root};
+use tracker_core::settings::{
+    effective_solutions_root, get_settings, set_daily_cap, set_listener_port, set_solutions_root,
+};
 use tracker_core::{Error, open_in_memory};
 
 #[tokio::test]
@@ -117,4 +119,27 @@ async fn daily_cap_is_checked_and_stored() {
     ));
     assert_eq!(set_daily_cap(&pool, 5).await.unwrap().daily_cap, 5);
     assert_eq!(get_settings(&pool).await.unwrap().daily_cap, 5);
+}
+
+#[tokio::test]
+async fn the_effective_solutions_root_is_the_chosen_one_else_the_default() {
+    let pool = open_in_memory().await.unwrap();
+    let default = std::path::Path::new("default-root");
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        default
+    );
+
+    let chosen = std::env::temp_dir().join("chosen-root");
+    set_solutions_root(&pool, chosen.to_str()).await.unwrap();
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        chosen
+    );
+
+    set_solutions_root(&pool, None).await.unwrap();
+    assert_eq!(
+        effective_solutions_root(&pool, default).await.unwrap(),
+        default
+    );
 }

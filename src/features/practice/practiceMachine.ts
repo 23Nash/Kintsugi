@@ -31,6 +31,8 @@ export type PracticeState =
       running: number | null;
       /** The latest Local run report per folder id, kept for this launch only. */
       reports: Record<number, RunReport>;
+      /** The summary of the newest run, for the live region. Switching folders leaves it alone. */
+      announcement: string;
       /** Why the last received problem got no folder, or why Zed did not open. */
       message: string | null;
     };
@@ -90,6 +92,7 @@ export function practiceReducer(
             openingJudge: null,
             running: null,
             reports: {},
+            announcement: "",
             message: state.message,
           };
         }
@@ -150,6 +153,7 @@ export function practiceReducer(
             ...state,
             running: null,
             reports: { ...state.reports, [event.folderId]: event.report },
+            announcement: reportSummary(event.report),
           };
         case "runFailed":
           return { ...state, running: null, message: event.error.message };
@@ -157,6 +161,7 @@ export function practiceReducer(
           return {
             ...state,
             reports: { ...state.reports, [event.folderId]: event.report },
+            announcement: reportSummary(event.report),
           };
         case "reportLoaded":
           return event.folderId in state.reports

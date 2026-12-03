@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
-use tracker_core::practice::{Folder, JdkStatus, RunReport};
+use tracker_core::practice::{Folder, JdkStatus, RunReport, ZedStatus};
 use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
 use tracker_core::sync::codeforces::{self, Codeforces};
@@ -13,7 +13,7 @@ use tracker_core::sync::http::ReqwestFetcher;
 use tracker_core::{Health, Pool};
 
 use crate::error::CommandError;
-use crate::practice::{PracticeState, PracticeStatus, ZedStatus, run_and_emit};
+use crate::practice::{PracticeState, PracticeStatus, run_and_emit};
 use crate::state::{DbState, Judges};
 use crate::sync::{STATUS_EVENT, StartSync, SyncSlot, SyncStatus};
 
@@ -110,47 +110,17 @@ async fn run_sync(
     client: Arc<Codeforces<ReqwestFetcher>>,
     slot: Arc<SyncSlot>,
 ) {
-    match tracker_core::accounts::list_accounts(&pool).await {
-        Ok(accounts) => {
-            for account in accounts.iter().filter(|a| a.judge == codeforces::JUDGE) {
-                let before = slot.current();
-                let base = (before.fetched, before.inserted);
-                let result =
-                    tracker_core::sync::sync_codeforces_account(&pool, &client, account.id, |p| {
-                        emit(&app, &slot.progress(base, p.fetched, p.inserted))
-                    })
-                    .await;
-                match result {
-                    Ok(summary) => log::info!(
-                        "synced {}: {} new, {} updated",
-                        account.handle,
-                        summary.inserted,
-                        summary.updated
-                    ),
-                    Err(error) => {
-                        log::warn!("sync of {} failed: {error}", account.handle);
-                        emit(
-                            &app,
-                            &slot.fail_account(format!("{}: {error}", account.handle)),
-                        );
-                    }
-                }
-            }
-        }
-        Err(error) => {
-            log::error!("cannot list accounts for sync: {error}");
-            emit(&app, &slot.fail_account(error.to_string()));
-        }
+    let outcome = tracker_core::sync::sync_all(&pool, &client, now_secs(), |p| {
+        emit(&app, &slot.progress((0, 0), p.fetched, p.inserted))
+    })
+    .await;
+    for error in outcome.errors {
+        log::warn!("sync failed: {error}");
+        emit(&app, &slot.fail_account(error));
     }
-    match tracker_core::sync::problemset::refresh_problemset(&pool, &client, now_secs()).await {
-        Ok(refresh) => log::info!("problem list: {refresh:?}"),
-        Err(error) => {
-            log::warn!("problem list refresh failed: {error}");
-            emit(
-                &app,
-                &slot.warn(format!("Problem list not refreshed: {error}")),
-            );
-        }
+    for warning in outcome.warnings {
+        log::warn!("{warning}");
+        emit(&app, &slot.warn(warning));
     }
     let finished = slot.finish(tracker_core::time::iso_from_unix(now_secs()));
     emit(&app, &finished);
@@ -198,16 +168,15 @@ pub async fn practice_status(
     db: State<'_, DbState>,
     practice: State<'_, PracticeState>,
 ) -> Result<PracticeStatus, CommandError> {
-    let settings = tracker_core::settings::get_settings(db.pool()?).await?;
-    let root = settings
-        .solutions_root
-        .unwrap_or_else(|| practice.default_root().to_string_lossy().into_owned());
+    let root =
+        tracker_core::settings::effective_solutions_root(db.pool()?, practice.default_root())
+            .await?;
     let jdk = tauri::async_runtime::spawn_blocking(JdkStatus::locate)
         .await
         .map_err(|e| tracker_core::Error::Io(std::io::Error::other(e.to_string())))?;
     Ok(PracticeStatus {
         listener: practice.listener_status(),
-        solutions_root: root,
+        solutions_root: root.to_string_lossy().into_owned(),
         zed: ZedStatus::locate(),
         jdk,
     })
@@ -235,7 +204,7 @@ pub async fn get_folder(
     id: i64,
 ) -> Result<FolderDetail, CommandError> {
     let folder = tracker_core::practice::folder_by_id(db.pool()?, id).await?;
-    let report = practice.reports().get(folder.id);
+    let report = practice.runner().reports().get(folder.id);
     Ok(FolderDetail { folder, report })
 }
 
@@ -250,7 +219,7 @@ pub async fn run_tests(
     folder_id: i64,
 ) -> Result<RunReport, CommandError> {
     let folder = tracker_core::practice::folder_by_id(db.pool()?, folder_id).await?;
-    Ok(run_and_emit(&app, practice.reports(), practice.cache_dir(), &folder).await?)
+    Ok(run_and_emit(&app, practice.runner(), &folder).await?)
 }
 
 /// Opens a Solution folder and its source file in Zed, and returns at once.

@@ -115,6 +115,10 @@ async fn a_problem_with_a_solution_folder_stays_and_is_marked_started() {
     assert_eq!(today.suggestions[0].name, "Problem 1/A");
     assert_eq!(today.suggestions[0].rating, 800);
     assert_eq!(today.suggestions[0].solved_count, 30);
+    assert_eq!(
+        today.suggestions[0].url,
+        "https://codeforces.com/problemset/problem/1/A"
+    );
 }
 
 #[tokio::test]

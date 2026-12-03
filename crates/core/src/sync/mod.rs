@@ -32,6 +32,65 @@ pub struct SyncProgress {
     pub inserted: u32,
 }
 
+/// What a whole sync reports besides progress.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SyncOutcome {
+    /// One per account that failed, or one if the accounts could not be listed.
+    pub errors: Vec<String>,
+    /// Problems that did not fail the sync, such as a failed catalogue refresh.
+    pub warnings: Vec<String>,
+}
+
+/// Syncs every Codeforces account, then refreshes the problem catalogue. The
+/// refresh runs even with no accounts. A failed account or refresh is recorded
+/// in the outcome and never stops the rest. `on_progress` gets the counts
+/// summed over the accounts synced so far.
+pub async fn sync_all<F: Fetcher>(
+    pool: &Pool,
+    client: &Codeforces<F>,
+    now: i64,
+    mut on_progress: impl FnMut(SyncProgress) + Send,
+) -> SyncOutcome {
+    let mut outcome = SyncOutcome::default();
+    match crate::accounts::list_accounts(pool).await {
+        Ok(accounts) => {
+            let mut done = SyncProgress {
+                fetched: 0,
+                inserted: 0,
+            };
+            for account in accounts.iter().filter(|a| a.judge == codeforces::JUDGE) {
+                let base = done;
+                let mut last = SyncProgress {
+                    fetched: 0,
+                    inserted: 0,
+                };
+                let result = sync_codeforces_account(pool, client, account.id, |p| {
+                    last = p;
+                    on_progress(SyncProgress {
+                        fetched: base.fetched + p.fetched,
+                        inserted: base.inserted + p.inserted,
+                    });
+                })
+                .await;
+                done = SyncProgress {
+                    fetched: base.fetched + last.fetched,
+                    inserted: base.inserted + last.inserted,
+                };
+                if let Err(error) = result {
+                    outcome.errors.push(format!("{}: {error}", account.handle));
+                }
+            }
+        }
+        Err(error) => outcome.errors.push(error.to_string()),
+    }
+    if let Err(error) = problemset::refresh_problemset(pool, client, now).await {
+        outcome
+            .warnings
+            .push(format!("Problem list not refreshed: {error}"));
+    }
+    outcome
+}
+
 /// Tracks the highest id seen and the lowest still judging.
 #[derive(Debug, Default)]
 struct Cursor {
