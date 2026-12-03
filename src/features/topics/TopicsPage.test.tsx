@@ -74,6 +74,30 @@ describe("TopicsPage", () => {
     );
   });
 
+  it("shows a bar per topic comparing its level with the overall level", async () => {
+    vi.mocked(api.getTopicReport).mockResolvedValue(
+      report({
+        level: 1500,
+        topics: [
+          topic({ topic: "dp", level: 1300 }),
+          topic({ topic: "flows", level: 1100, n: 1, enoughData: false }),
+        ],
+      }),
+    );
+
+    render(<TopicsPage dataVersion={0} />);
+
+    const dp = await screen.findByRole("meter", {
+      name: "dp level 1300, your overall level 1500",
+    });
+    expect(dp.getAttribute("aria-valuenow")).toBe("1300");
+    expect(dp.className).toBe("ui-meter");
+    const flows = screen.getByRole("meter", {
+      name: "flows level 1100, your overall level 1500",
+    });
+    expect(flows.className).toBe("ui-meter ui-meter--muted");
+  });
+
   it("makes each topic row reachable with Tab", async () => {
     vi.mocked(api.getTopicReport).mockResolvedValue(
       report({ topics: [topic({ topic: "dp" }), topic({ topic: "math" })] }),
