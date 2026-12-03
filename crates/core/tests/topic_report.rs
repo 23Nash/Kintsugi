@@ -334,3 +334,50 @@ async fn the_overall_level_rises_with_clean_solves_of_hard_problems() -> Result<
     assert!(report.level > 1500.0, "{}", report.level);
     Ok(())
 }
+
+/// `count` problems at `rating`, each solved cleanly (`clean`) or not.
+async fn at_rating(pool: &Pool, rating: i64, count: usize, clean: bool) -> Result<()> {
+    let subs: &[(Verdict, i64)] = if clean { &[(AC, 0)] } else { &[(WA, 0)] };
+    for i in 0..count {
+        seed(pool, &format!("r{rating}/{i}"), rating, &["math"], subs).await?;
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn bands_count_first_attempts_and_set_the_comfort_ceiling() -> Result<()> {
+    let pool = open_in_memory().await?;
+    at_rating(&pool, 900, 5, true).await?;
+    at_rating(&pool, 1000, 5, true).await?;
+    at_rating(&pool, 1250, 5, false).await?;
+    // One clean solve at 1400 is too little to set the ceiling.
+    at_rating(&pool, 1400, 1, true).await?;
+    // A later re-solve of a failed problem does not change its band.
+    seed(&pool, "late", 1250, &["math"], &[(WA, 0), (AC, 7 * DAY)]).await?;
+
+    let report = topic_report(&pool, NOW).await?;
+
+    let lows: Vec<i64> = report.bands.iter().map(|b| b.low).collect();
+    assert_eq!(lows, [800, 1000, 1200, 1400]);
+    let low = &report.bands[0];
+    assert_eq!((low.high, low.n, low.clean), (999, 5, 5));
+    assert_eq!(low.clean_rate, 1.0);
+    assert!((low.lower_bound - 0.5655).abs() < 1e-3);
+    let hard = &report.bands[2];
+    assert_eq!((hard.n, hard.clean, hard.lower_bound), (6, 0, 0.0));
+    assert_eq!(report.comfort_ceiling, Some(1000));
+    Ok(())
+}
+
+#[tokio::test]
+async fn no_band_above_half_means_no_ceiling() -> Result<()> {
+    let pool = open_in_memory().await?;
+    at_rating(&pool, 1000, 1, true).await?;
+    at_rating(&pool, 1200, 4, false).await?;
+
+    let report = topic_report(&pool, NOW).await?;
+
+    assert_eq!(report.comfort_ceiling, None);
+    assert_eq!(report.bands.len(), 2);
+    Ok(())
+}
