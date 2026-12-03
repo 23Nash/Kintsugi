@@ -61,5 +61,19 @@ The gaps between re-solves: 3 days, then 10, 30 and 90.
 _Avoid_: Schedule, intervals, spaced repetition
 
 **Weak topic**:
-A topic where your estimated level is clearly below your overall level, with at least 3 problems behind the estimate.
+A **Topic** where your estimated **Level** is clearly below your overall level, with at least 3 problems behind the estimate.
 _Avoid_: Weak tag, weakness
+
+### Topics
+
+**Topic**:
+A group of related judge tags, such as graphs for "dfs and similar" and "shortest paths". A problem can have several.
+_Avoid_: Tag, category
+
+**Level**:
+The problem rating at which you are estimated to have an even chance of solving on the first attempt, worked out from your past first attempts. You have one overall and one per **Topic**.
+_Avoid_: Rating, skill, elo
+
+**Comfort ceiling**:
+The highest 200-point rating band where you reliably solve problems cleanly on the first attempt.
+_Avoid_: Max level, limit
