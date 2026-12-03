@@ -57,7 +57,7 @@ function columns(
     {
       key: "topics",
       header: "Topics",
-      cell: (p) => (p.topics.length > 0 ? p.topics.join(", ") : "—"),
+      cell: (p) => (p.topics.length > 0 ? p.topics.join(", ") : "â€”"),
     },
     {
       key: "status",
