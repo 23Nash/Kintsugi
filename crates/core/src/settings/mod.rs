@@ -1,6 +1,6 @@
 //! App settings: one row, typed columns.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -108,6 +108,15 @@ pub async fn set_track_failures_since(pool: &Pool, date: Option<&str>) -> Result
     .execute(pool)
     .await?;
     get_settings(pool).await
+}
+
+/// The Solution folder root in force: the chosen one, else `default_root`.
+pub async fn effective_solutions_root(pool: &Pool, default_root: &Path) -> Result<PathBuf> {
+    let chosen: Option<String> =
+        sqlx::query_scalar("SELECT solutions_root FROM settings WHERE id = 1")
+            .fetch_one(pool)
+            .await?;
+    Ok(chosen.map_or_else(|| default_root.to_path_buf(), PathBuf::from))
 }
 
 /// Sets the Solution folder root (an absolute path), or restores the default with `None`.

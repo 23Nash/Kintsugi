@@ -9,6 +9,7 @@ use tokio::io::AsyncWriteExt;
 
 use super::companion::{Task, map_url};
 use super::template::{CODEFORCES_JAVA, hackerrank_java};
+use crate::settings::effective_solutions_root;
 use crate::{Pool, Result};
 
 /// A Solution folder as stored.
@@ -135,11 +136,7 @@ pub async fn receive(pool: &Pool, default_root: &Path, task: &Task) -> Result<Fo
     let path = match stored {
         Some(path) => PathBuf::from(path),
         None => {
-            let chosen: Option<String> =
-                sqlx::query_scalar("SELECT solutions_root FROM settings WHERE id = 1")
-                    .fetch_one(pool)
-                    .await?;
-            let root = chosen.map_or_else(|| default_root.to_path_buf(), PathBuf::from);
+            let root = effective_solutions_root(pool, default_root).await?;
             root.join(problem.judge).join(&problem.dir_name)
         }
     };

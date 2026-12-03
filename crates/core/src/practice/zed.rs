@@ -4,6 +4,8 @@
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+
 use crate::{Error, Result};
 
 /// Where Zed's installer puts the CLI, under `%LOCALAPPDATA%`.
@@ -55,9 +57,38 @@ pub fn zed_command(program: &Path, folder: &Path, source_file: &str) -> ZedComma
 
 /// Zed found on this machine, from the real environment.
 pub fn locate_zed() -> Option<PathBuf> {
-    let path_var = std::env::var_os("PATH");
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    locate_zed_in(|name| std::env::var_os(name))
+}
+
+/// [`locate_zed`] with the environment passed in.
+fn locate_zed_in(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let path_var = env("PATH");
+    let local = env("LOCALAPPDATA").map(PathBuf::from);
     find_zed(path_var.as_deref(), local.as_deref())
+}
+
+/// Whether Zed was found, and where. Settings and the Practice screen show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ZedStatus {
+    pub found: bool,
+    pub path: Option<String>,
+}
+
+impl ZedStatus {
+    pub fn locate() -> Self {
+        Self::from(locate_zed())
+    }
+}
+
+impl From<Option<PathBuf>> for ZedStatus {
+    fn from(path: Option<PathBuf>) -> Self {
+        let path = path.map(|p| p.to_string_lossy().into_owned());
+        Self {
+            found: path.is_some(),
+            path,
+        }
+    }
 }
 
 /// Starts Zed on the folder and returns without waiting. A missing Zed is `ToolMissing`.
@@ -140,5 +171,39 @@ mod tests {
         std::fs::write(bin.join("zed.exe"), "").unwrap();
         assert_eq!(find_zed(None, Some(&dir)), Some(bin.join("zed.exe")));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn locate_zed_reads_path_then_local_app_data() {
+        let dir = crate::test_dir::unique_dir("locate-zed").unwrap();
+        let on_path = dir.join("onpath");
+        let bin = dir.join("Programs").join("Zed").join("bin");
+        std::fs::create_dir_all(&on_path).unwrap();
+        std::fs::create_dir_all(&bin).unwrap();
+        let path = std::env::join_paths([on_path.clone()]).unwrap();
+        let env = |name: &str| match name {
+            "PATH" => Some(path.clone()),
+            "LOCALAPPDATA" => Some(dir.clone().into_os_string()),
+            _ => None,
+        };
+        assert_eq!(locate_zed_in(env), None);
+
+        std::fs::write(bin.join("zed.exe"), "").unwrap();
+        assert_eq!(locate_zed_in(env), Some(bin.join("zed.exe")));
+
+        let exe = format!("zed{}", std::env::consts::EXE_SUFFIX);
+        std::fs::write(on_path.join(&exe), "").unwrap();
+        assert_eq!(locate_zed_in(env), Some(on_path.join(exe)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_zed_status_carries_the_found_path() {
+        let found = ZedStatus::from(Some(PathBuf::from("zed.exe")));
+        assert!(found.found);
+        assert_eq!(found.path.as_deref(), Some("zed.exe"));
+        let missing = ZedStatus::from(None);
+        assert!(!missing.found);
+        assert_eq!(missing.path, None);
     }
 }
