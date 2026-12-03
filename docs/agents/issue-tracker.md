@@ -17,7 +17,7 @@ Issues and specs for this repo live as GitHub issues. Use `gh api` (REST) for ev
 - **Close / reopen**: `gh api --method PATCH repos/{owner}/{repo}/issues/<n> -f state=closed -f state_reason=completed` / `gh api --method PATCH repos/{owner}/{repo}/issues/<n> -f state=open`
 - **Close with an explanation**: post the comment first, then close.
 - **Target repo**: file issues only into the owner's own repo, never into `mattpocock/skills`. Before the first issue of a session, check `gh api repos/{owner}/{repo} --jq .full_name`.
-- **Open a pull request**: `gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branch> -f base=main -f body="..." -F draft=true`. Update: `gh api --method PATCH repos/{owner}/{repo}/pulls/<n> -f body="..."`. Mark ready: `-F draft=false` is not accepted by REST; use the GitHub UI or leave it as a draft for the owner.
+- **Open a pull request**: `gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branch> -f base=main -f body="..." -F draft=true`. Write the body with the `pr` skill. Update: `gh api --method PATCH repos/{owner}/{repo}/pulls/<n> -f body="..."`. Mark ready: `-F draft=false` is not accepted by REST; use the GitHub UI or leave it as a draft for the owner.
 
 ## Pull requests as a triage surface
 

@@ -61,6 +61,7 @@ If passing would mean skipping a test, allowing a lint, loosening a rule, or tur
 
 - Every new dependency, Rust or JavaScript, gets a line in `docs/decisions.md` saying why.
 - Small commits, one concern each.
+- Every PR body follows the `pr` skill: call the Skill tool with `pr` before writing or editing one.
 
 ## Agent skills
 
