@@ -17,7 +17,6 @@ import {
   initialPracticeState,
   listenerText,
   practiceReducer,
-  reportSummary,
 } from "./practiceMachine";
 import { RunResults } from "./RunResults";
 import type { PracticeIncoming } from "./usePracticeEvents";
@@ -179,8 +178,8 @@ export function PracticePage({ incoming }: PracticePageProps) {
           </p>
         )}
       </header>
-      <div className="practice-page__live" aria-live="polite">
-        {report ? reportSummary(report) : ""}
+      <div className="ui-visually-hidden" aria-live="polite">
+        {state.status === "ready" ? state.announcement : ""}
       </div>
       {message && (
         <p role="alert" className="practice-page__message">
@@ -262,7 +261,7 @@ export function PracticePage({ incoming }: PracticePageProps) {
                     }
                     onClick={() => dispatch({ type: "runRequested" })}
                   >
-                    {state.running === selected.id ? "Running�" : "Run tests"}
+                    {state.running === selected.id ? "Running…" : "Run tests"}
                   </Button>
                 </div>
                 <dl className="practice-page__facts">

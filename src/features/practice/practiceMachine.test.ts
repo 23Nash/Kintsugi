@@ -41,6 +41,7 @@ function ready(folders: Folder[], selectedId: number | null): PracticeState {
     openingJudge: null,
     running: null,
     reports: {},
+    announcement: "",
     message: null,
   };
 }
@@ -251,6 +252,30 @@ describe("practiceReducer local runs", () => {
       report: results,
     });
     expect(loaded).toMatchObject({ reports: { 1: results } });
+  });
+
+  it("announces a new result, but not a held one when the owner switches folders", () => {
+    const state = ready([folder(2), folder(1)], 2);
+    const loaded = practiceReducer(state, {
+      type: "reportLoaded",
+      folderId: 1,
+      report: results,
+    });
+    expect(loaded).toMatchObject({ announcement: "" });
+    const finished = practiceReducer(loaded, {
+      type: "runFinished",
+      folderId: 2,
+      report: results,
+    });
+    expect(finished).toMatchObject({ announcement: "1 of 2 tests passed." });
+    const switched = practiceReducer(finished, { type: "selected", id: 1 });
+    expect(switched).toMatchObject({ announcement: "1 of 2 tests passed." });
+    const pushed = practiceReducer(switched, {
+      type: "reportReceived",
+      folderId: 1,
+      report: { kind: "compileError", output: "x" },
+    });
+    expect(pushed).toMatchObject({ announcement: "Compile error." });
   });
 });
 

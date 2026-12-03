@@ -430,7 +430,7 @@ export function SettingsPage({
       </Card>
       <Card title="Practice">
         {practice.status === "loading" && (
-          <Spinner label="Loading practice settings�" showLabel />
+          <Spinner label="Loading practice settings…" showLabel />
         )}
         {practice.status === "failed" && (
           <p role="alert" className="settings-page__error">
