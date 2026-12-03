@@ -4,6 +4,7 @@
 //! catalogue and the owner's actions, like reviews do.
 
 pub mod bands;
+pub mod practice_next;
 pub mod solver;
 pub mod tags;
 
@@ -18,6 +19,7 @@ use crate::sync::codeforces::JUDGE;
 use crate::tracker::Verdict;
 use crate::{Pool, Result};
 use bands::{Band, bands, comfort_ceiling};
+use practice_next::{PracticeNext, practice_next};
 use solver::{OVERALL_CENTRE, OVERALL_SIGMA, Point, TOPIC_SIGMA, solve};
 use tags::{Tag, classify};
 
@@ -74,6 +76,8 @@ pub struct TopicReport {
     pub bands: Vec<Band>,
     /// Start of the highest band with a Wilson lower bound of at least 0.5.
     pub comfort_ceiling: Option<i64>,
+    /// Problems to practice for the 2 weakest Weak topics.
+    pub practice_next: Vec<PracticeNext>,
     pub left_out: LeftOut,
     /// Distinct catalogue tags with no topic, ignoring the dropped ones.
     pub unmapped_tags: usize,
@@ -236,6 +240,8 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
     );
     let ceiling = comfort_ceiling(&band_list);
 
+    let practice_next = practice_next(pool, &topics).await?;
+
     Ok(TopicReport {
         level,
         level_source,
@@ -243,6 +249,7 @@ pub async fn topic_report(pool: &Pool, now: i64) -> Result<TopicReport> {
         topics,
         bands: band_list,
         comfort_ceiling: ceiling,
+        practice_next,
         left_out,
         unmapped_tags: unmapped.len(),
         catalogue_fetched_at: catalogue_fetched_at(pool).await?,
