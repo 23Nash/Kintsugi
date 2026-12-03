@@ -12,8 +12,10 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::insights::tags::topics_of_json;
 use crate::practice::{Folder, folder_for_problem};
 use crate::settings::{get_settings, track_failures_cutoff};
+use crate::sync::codeforces::JUDGE as CODEFORCES;
 use crate::time::{end_of_local_day, iso_from_unix};
 use crate::tracker::Verdict;
 use crate::{Error, Pool, Result};
@@ -68,6 +70,8 @@ pub struct ProblemSummary {
     pub due_at: Option<String>,
     /// 1-based review number on the ladder, while one is scheduled.
     pub review_step: Option<usize>,
+    /// Topics from the catalogue tags, sorted. Empty off the catalogue.
+    pub topics: Vec<String>,
 }
 
 /// One submission on a problem's detail.
@@ -223,13 +227,18 @@ type ProblemRow = (
     Option<i64>,
     i64,
     Option<String>,
+    Option<String>,
 );
 
 fn summary(row: ProblemRow, review: Option<&Review>) -> ProblemSummary {
-    let (id, judge, external_id, name, url, rating, submissions, last_submitted_at) = row;
+    let (id, judge, external_id, name, url, rating, submissions, last_submitted_at, tags) = row;
     let fallback = Review::default();
     let review = review.unwrap_or(&fallback);
     let scheduled = matches!(review.state, State::Broken | State::Repaired) && !review.retired;
+    let topics = tags
+        .filter(|_| judge == CODEFORCES)
+        .map(|json| topics_of_json(&json))
+        .unwrap_or_default();
     ProblemSummary {
         id,
         judge,
@@ -243,14 +252,16 @@ fn summary(row: ProblemRow, review: Option<&Review>) -> ProblemSummary {
         last_submitted_at,
         due_at: review.due.filter(|_| scheduled).map(iso_from_unix),
         review_step: scheduled.then_some(review.step + 1),
+        topics,
     }
 }
 
 async fn problem_rows(pool: &Pool) -> Result<Vec<ProblemRow>> {
     Ok(sqlx::query_as(
         "SELECT p.id, p.judge, p.external_id, p.name, p.url, p.rating,
-                COUNT(s.id), MAX(s.submitted_at)
+                COUNT(s.id), MAX(s.submitted_at), ps.tags
          FROM problems p LEFT JOIN submissions s ON s.problem_id = p.id
+         LEFT JOIN problemset ps ON ps.judge = p.judge AND ps.external_id = p.external_id
          GROUP BY p.id ORDER BY MAX(s.submitted_at) DESC, p.id DESC",
     )
     .fetch_all(pool)
@@ -285,8 +296,9 @@ type SubmissionDbRow = (
 pub async fn get_problem(pool: &Pool, id: i64) -> Result<ProblemDetail> {
     let row: ProblemRow = sqlx::query_as(
         "SELECT p.id, p.judge, p.external_id, p.name, p.url, p.rating,
-                COUNT(s.id), MAX(s.submitted_at)
+                COUNT(s.id), MAX(s.submitted_at), ps.tags
          FROM problems p LEFT JOIN submissions s ON s.problem_id = p.id
+         LEFT JOIN problemset ps ON ps.judge = p.judge AND ps.external_id = p.external_id
          WHERE p.id = ?
          GROUP BY p.id",
     )
