@@ -9,7 +9,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
-use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, Debouncer, new_debouncer};
+use notify_debouncer_mini::{
+    DebounceEventResult, DebouncedEvent, DebouncedEventBatch, DebouncedEventKind, Debouncer,
+    new_debouncer,
+};
 
 use super::folder::Folder;
 use crate::{Error, Result};
@@ -89,7 +92,7 @@ impl Watcher {
             let Ok(DebouncedEventBatch::Events(events)) = result else {
                 return;
             };
-            for event in events {
+            for event in events.into_iter().filter(is_save) {
                 let start = lock(&shared)
                     .get_mut(&event.path)
                     .is_some_and(|watched| watched.queue.save());
@@ -129,6 +132,13 @@ impl Watcher {
     }
 }
 
+/// A save is a path that went quiet for [`DEBOUNCE`]. The debouncer also sends
+/// `AnyContinuous` while writes keep arriving, always followed by `Any`;
+/// counting both would run the tests twice for one save.
+fn is_save(event: &DebouncedEvent) -> bool {
+    event.kind == DebouncedEventKind::Any
+}
+
 fn to_error(error: notify_debouncer_mini::notify::Error) -> Error {
     Error::Io(std::io::Error::other(error.to_string()))
 }
@@ -160,6 +170,20 @@ async fn drive(watching: Watching, source: PathBuf, run: RunFn) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_settled_event_is_a_save() {
+        let path = PathBuf::from("Main.java");
+        assert!(is_save(&DebouncedEvent::new(
+            path.clone(),
+            DebouncedEventKind::Any
+        )));
+        // Sent while writes keep coming; the `Any` after it is the save.
+        assert!(!is_save(&DebouncedEvent::new(
+            path,
+            DebouncedEventKind::AnyContinuous
+        )));
+    }
 
     fn folder() -> Folder {
         Folder {
