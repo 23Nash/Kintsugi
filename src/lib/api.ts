@@ -188,6 +188,31 @@ export type TodayQueue = {
   catalogueFetchedAt: string | null;
 };
 
+export type TopicRow = {
+  topic: string;
+  level: number;
+  se: number;
+  /** Problems behind the estimate. */
+  n: number;
+  nEff: number;
+  /** Overall level minus this topic's level. */
+  gap: number;
+  weak: boolean;
+  enoughData: boolean;
+};
+
+export type TopicReport = {
+  level: number;
+  levelSource: "inferred" | "override";
+  /** Weakest first; topics without enough data last. */
+  topics: TopicRow[];
+  leftOut: { unrated: number; notInCatalogue: number; otherJudge: number };
+  /** Distinct catalogue tags that have no topic. */
+  unmappedTags: number;
+  /** When the problem list was last fetched; null if never. */
+  catalogueFetchedAt: string | null;
+};
+
 export type OwnerAction =
   "solved" | "failed" | "skip" | "unskip" | "snooze" | "editorial";
 
@@ -249,6 +274,10 @@ export function getProblem(id: number): Promise<ProblemDetail> {
 
 export function todayQueue(): Promise<TodayQueue> {
   return call<TodayQueue>("today_queue", { utcOffsetSecs: utcOffsetSecs() });
+}
+
+export function getTopicReport(): Promise<TopicReport> {
+  return call<TopicReport>("get_topic_report");
 }
 
 export function recordAction(

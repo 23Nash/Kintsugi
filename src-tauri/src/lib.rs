@@ -62,6 +62,7 @@ pub fn run() {
             commands::list_problems,
             commands::get_problem,
             commands::today_queue,
+            commands::get_topic_report,
             commands::record_action,
             commands::practice_status,
             commands::list_folders,

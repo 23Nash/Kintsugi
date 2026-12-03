@@ -5,6 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tauri::{AppHandle, Emitter, State};
 use tracker_core::accounts::Account;
+use tracker_core::insights::TopicReport;
 use tracker_core::practice::{Folder, JdkStatus, RunReport, ZedStatus};
 use tracker_core::review::{OwnerAction, ProblemDetail, ProblemSummary, TodayQueue};
 use tracker_core::settings::Settings;
@@ -143,6 +144,11 @@ pub async fn today_queue(
     utc_offset_secs: i32,
 ) -> Result<TodayQueue, CommandError> {
     Ok(tracker_core::review::today_queue(db.pool()?, now_secs(), utc_offset_secs).await?)
+}
+
+#[tauri::command]
+pub async fn get_topic_report(db: State<'_, DbState>) -> Result<TopicReport, CommandError> {
+    Ok(tracker_core::insights::topic_report(db.pool()?, now_secs()).await?)
 }
 
 #[tauri::command]

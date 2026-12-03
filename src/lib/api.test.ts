@@ -74,6 +74,7 @@ describe("command wrappers", () => {
     await api.listProblems();
     await api.getProblem(5);
     await api.todayQueue();
+    await api.getTopicReport();
     await api.recordAction(7, "snooze");
     await api.recordAction(7, "editorial");
     await api.practiceStatus();
@@ -99,6 +100,7 @@ describe("command wrappers", () => {
       ["list_problems", undefined],
       ["get_problem", { id: 5 }],
       ["today_queue", { utcOffsetSecs: offset }],
+      ["get_topic_report", undefined],
       [
         "record_action",
         { problemId: 7, action: "snooze", utcOffsetSecs: offset },
