@@ -1,9 +1,15 @@
 import { useEffect, useReducer } from "react";
-import { getTopicReport, toApiError, type TopicReport } from "../../lib/api";
+import {
+  getTopicReport,
+  toApiError,
+  type RatingBand,
+  type TopicReport,
+} from "../../lib/api";
 import { Badge } from "../../ui/Badge/Badge";
 import { Card } from "../../ui/Card/Card";
 import { EmptyState } from "../../ui/EmptyState/EmptyState";
 import { Meter } from "../../ui/Meter/Meter";
+import { Table, type Column } from "../../ui/Table/Table";
 import { Spinner } from "../../ui/Spinner/Spinner";
 import {
   describeTopic,
@@ -23,6 +29,34 @@ const BAR_MAX = 2800;
 
 function count(n: number, noun: string): string {
   return `${n} ${noun}`;
+}
+
+function percent(x: number): string {
+  return `${Math.round(x * 100)}%`;
+}
+
+const BAND_COLUMNS: readonly Column<RatingBand>[] = [
+  { key: "band", header: "Band", cell: (b) => `${b.low}–${b.high}` },
+  { key: "n", header: "Problems", numeric: true, cell: (b) => b.n },
+  { key: "clean", header: "Clean", numeric: true, cell: (b) => b.clean },
+  {
+    key: "rate",
+    header: "Clean rate",
+    numeric: true,
+    cell: (b) => percent(b.cleanRate),
+  },
+  {
+    key: "bound",
+    header: "Cautious rate",
+    numeric: true,
+    cell: (b) => percent(b.lowerBound),
+  },
+];
+
+function ceilingText(ceiling: number | null): string {
+  return ceiling === null
+    ? "No ceiling yet: no band has enough clean first attempts."
+    : `Comfort ceiling: ${ceiling}–${ceiling + 199}`;
 }
 
 function footnote(report: TopicReport): string {
@@ -137,6 +171,17 @@ export function TopicsPage({ dataVersion }: TopicsPageProps) {
                 </li>
               ))}
             </ul>
+          </Card>
+          <Card title="Rating bands">
+            <p className="topics-page__ceiling">
+              {ceilingText(state.report.comfortCeiling)}
+            </p>
+            <Table
+              caption="Results per rating band"
+              columns={BAND_COLUMNS}
+              rows={state.report.bands}
+              rowKey={(b) => String(b.low)}
+            />
           </Card>
           <p className="topics-page__footnote">{footnote(state.report)}</p>
         </>

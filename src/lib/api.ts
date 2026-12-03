@@ -203,11 +203,28 @@ export type TopicRow = {
   enoughData: boolean;
 };
 
+export type RatingBand = {
+  /** First rating in the band, e.g. 1000 for 1000-1199. */
+  low: number;
+  high: number;
+  /** First attempts in the band. */
+  n: number;
+  /** Of those, solved cleanly. */
+  clean: number;
+  cleanRate: number;
+  /** 95% Wilson lower bound of the clean rate. */
+  lowerBound: number;
+};
+
 export type TopicReport = {
   level: number;
   levelSource: "inferred" | "override";
   /** Weakest first; topics without enough data last. */
   topics: TopicRow[];
+  /** Lowest band first; bands without attempts are omitted. */
+  bands: RatingBand[];
+  /** Start of the highest band with a lower bound of at least 0.5; null if none. */
+  comfortCeiling: number | null;
   leftOut: { unrated: number; notInCatalogue: number; otherJudge: number };
   /** Distinct catalogue tags that have no topic. */
   unmappedTags: number;
