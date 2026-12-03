@@ -240,7 +240,7 @@ export type TopicReport = {
   /** For the 2 weakest Weak topics. */
   practiceNext: PracticeNext[];
   leftOut: { unrated: number; notInCatalogue: number; otherJudge: number };
-  /** Distinct catalogue tags that have no topic. */
+  /** Distinct tags with no topic, over attempted, rated, catalogued Codeforces problems. */
   unmappedTags: number;
   /** When the problem list was last fetched; null if never. */
   catalogueFetchedAt: string | null;
