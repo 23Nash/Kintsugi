@@ -15,6 +15,7 @@ const problem: ProblemSummary = {
   lastSubmittedAt: null,
   dueAt: "2026-11-30T00:00:00.000Z",
   reviewStep: 1,
+  topics: [],
 };
 
 const queue: TodayQueue = {

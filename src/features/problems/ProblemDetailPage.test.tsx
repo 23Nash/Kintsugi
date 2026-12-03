@@ -39,6 +39,7 @@ function summary(partial: Partial<api.ProblemSummary>): api.ProblemSummary {
     lastSubmittedAt: null,
     dueAt: null,
     reviewStep: null,
+    topics: [],
     ...partial,
   };
 }
@@ -94,6 +95,18 @@ describe("ProblemDetailPage", () => {
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[0].textContent).toContain("Accepted");
     expect(rows[2].textContent).toContain("Time limit");
+  });
+
+  it("shows the problem's topics", async () => {
+    vi.mocked(api.getProblem).mockResolvedValue({
+      problem: summary({ topics: ["dp", "graphs"] }),
+      submissions: [],
+      actions: [],
+      folder: null,
+    });
+    open();
+
+    expect(await screen.findByText("Topics: dp, graphs")).toBeTruthy();
   });
 
   it("opens the problem's page on the judge", async () => {

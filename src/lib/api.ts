@@ -125,6 +125,8 @@ export type ProblemSummary = {
   dueAt: string | null;
   /** 1-based review number on the ladder, while one is scheduled. */
   reviewStep: number | null;
+  /** Topics from the catalogue tags, sorted. Empty off the catalogue. */
+  topics: string[];
 };
 
 export type SubmissionVerdict =

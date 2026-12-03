@@ -6,6 +6,7 @@ import {
   initialProblemsFilter,
   matchProblems,
   problemsFilterReducer,
+  topicOptions,
   visibleProblems,
 } from "./problemsFilter";
 
@@ -23,6 +24,7 @@ function p(partial: Partial<ProblemSummary>): ProblemSummary {
     lastSubmittedAt: null,
     dueAt: null,
     reviewStep: null,
+    topics: [],
     ...partial,
   };
 }
@@ -47,7 +49,7 @@ describe("problemsFilterReducer", () => {
       status: "broken",
     });
     const b = problemsFilterReducer(a, { type: "setSearch", search: "x" });
-    expect(b).toEqual({ status: "broken", search: "x" });
+    expect(b).toEqual({ status: "broken", search: "x", topic: "" });
   });
 });
 
@@ -57,24 +59,56 @@ describe("matchProblems", () => {
   });
 
   it("filters by status", () => {
-    expect(ids(matchProblems(list, { status: "broken", search: "" }))).toEqual([
-      1, 3,
-    ]);
+    expect(
+      ids(matchProblems(list, { status: "broken", search: "", topic: "" })),
+    ).toEqual([1, 3]);
   });
 
   it("searches name and id, ignoring case and surrounding spaces", () => {
     expect(
-      ids(matchProblems(list, { status: "all", search: " CHESS " })),
+      ids(matchProblems(list, { status: "all", search: " CHESS ", topic: "" })),
     ).toEqual([3]);
     expect(
-      ids(matchProblems(list, { status: "all", search: "1950/d" })),
+      ids(matchProblems(list, { status: "all", search: "1950/d", topic: "" })),
     ).toEqual([2]);
   });
 
   it("combines status and search", () => {
     expect(
-      ids(matchProblems(list, { status: "broken", search: "1950" })),
+      ids(matchProblems(list, { status: "broken", search: "1950", topic: "" })),
     ).toEqual([1]);
+  });
+});
+
+describe("topic filter", () => {
+  const topical = [
+    p({ id: 1, status: "broken", topics: ["dp", "graphs"] }),
+    p({ id: 2, status: "solved", topics: ["dp"] }),
+    p({ id: 3, status: "broken", topics: [] }),
+  ];
+
+  it("keeps problems with the topic and combines with status", () => {
+    const base = { ...initialProblemsFilter, topic: "dp" };
+    expect(ids(matchProblems(topical, base))).toEqual([1, 2]);
+    expect(ids(matchProblems(topical, { ...base, status: "broken" }))).toEqual([
+      1,
+    ]);
+  });
+
+  it("sets the topic through the reducer and lists distinct options", () => {
+    expect(
+      problemsFilterReducer(initialProblemsFilter, {
+        type: "setTopic",
+        topic: "graphs",
+      }).topic,
+    ).toBe("graphs");
+    expect(topicOptions(topical)).toEqual(["dp", "graphs"]);
+  });
+
+  it("names the topic in describeFilter", () => {
+    expect(describeFilter({ ...initialProblemsFilter, topic: "dp" })).toBe(
+      "topic dp",
+    );
   });
 });
 
@@ -93,9 +127,11 @@ describe("visibleProblems", () => {
 
 describe("describeFilter", () => {
   it("names the status and the search", () => {
-    expect(describeFilter({ status: "broken", search: "dp" })).toBe(
+    expect(describeFilter({ status: "broken", search: "dp", topic: "" })).toBe(
       'status Broken and search "dp"',
     );
-    expect(describeFilter({ status: "all", search: "dp" })).toBe('search "dp"');
+    expect(describeFilter({ status: "all", search: "dp", topic: "" })).toBe(
+      'search "dp"',
+    );
   });
 });
